@@ -1,0 +1,202 @@
+import SwiftUI
+
+struct ContentView: View {
+    @StateObject private var t = SpeedTracker()
+    @State private var showSettings = false
+    @State private var blink = false
+    @Environment(\.verticalSizeClass) private var vClass
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            VStack(spacing: 0) {
+                topBar
+                street
+                if vClass == .compact {
+                    HStack(spacing: 24) { gauge; limitBar.frame(maxWidth: 260) }
+                        .frame(maxHeight: .infinity)
+                } else {
+                    VStack(spacing: 12) { gauge; limitBar }
+                        .padding(.horizontal, 16)
+                        .frame(maxHeight: .infinity)
+                }
+                stats
+                startButton
+            }
+        }
+        .preferredColorScheme(.dark)
+        .sheet(isPresented: $showSettings) { SettingsView(t: t).presentationDetents([.medium]) }
+        .task {
+            #if DEBUG
+            // Para testes no simulador: `-autostart` inicia a viagem sem tocar na tela.
+            if ProcessInfo.processInfo.arguments.contains("-autostart") { t.start() }
+            #endif
+            // pisca o número quando passa do limite
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(500))
+                blink = t.isOver ? !blink : false
+            }
+        }
+    }
+
+    // MARK: Partes da tela
+
+    private var topBar: some View {
+        HStack {
+            Circle().fill(dotColor).frame(width: 10, height: 10)
+            Text(t.status).font(.subheadline).foregroundStyle(Color.velDim)
+            Spacer()
+            Button { showSettings = true } label: {
+                Text("Ajustes").font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 12).frame(minHeight: 44)
+                    .background(Color(hex: 0x111619), in: RoundedRectangle(cornerRadius: 10))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.velLine))
+            }
+            .foregroundStyle(.white)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 6)
+    }
+
+    private var dotColor: Color {
+        switch t.quality { case .ok: .velAcc; case .weak: .velWarn; case .none: .velBad }
+    }
+
+    private var street: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(roadTitle)
+                    .font(.system(size: 26, weight: .bold))
+                    .lineLimit(1).truncationMode(.tail)
+                Text(t.road.area).font(.subheadline).foregroundStyle(Color.velDim).lineLimit(1)
+            }
+            Spacer(minLength: 12)
+            LimitSign(limit: t.limit, estimated: t.limitEstimated)
+                .scaleEffect(t.isOver && blink ? 1.1 : 1)
+                .animation(.easeInOut(duration: 0.4), value: blink)
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 72)
+    }
+
+    private var roadTitle: String {
+        if !t.road.name.isEmpty { return t.road.name }
+        if !t.running { return "Toque em Iniciar" }
+        return t.roadSearched ? "Rua não identificada" : "Procurando a rua…"
+    }
+
+    private var gauge: some View {
+        GaugeView(value: Double(t.displaySpeed), maxValue: t.unit.scaleMax, limit: t.limit,
+                  number: t.displaySpeed, unitLabel: t.unit.label, over: t.isOver)
+            .opacity(t.isOver && blink ? 0.6 : 1)
+            .animation(.easeOut(duration: 0.4), value: t.displaySpeed)
+            .frame(maxWidth: 560)
+    }
+
+    private var limitBar: some View {
+        let v = t.displaySpeed
+        let ref = Double(t.limit ?? Int(t.unit.scaleMax))
+        let frac = min(1, Double(v) / max(1, ref))
+        let color: Color = {
+            guard let lim = t.limit else { return .velAcc }
+            return v > lim ? .velBad : (frac >= 0.9 ? .velWarn : .velAcc)
+        }()
+        return VStack(spacing: 6) {
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color(hex: 0x12181C))
+                        .overlay(Capsule().stroke(Color(hex: 0x1F282D)))
+                    Capsule().fill(color)
+                        .frame(width: g.size.width * frac)
+                        .shadow(color: color.opacity(0.7), radius: 6)
+                }
+            }
+            .frame(height: 14)
+            .animation(.easeOut(duration: 0.4), value: frac)
+            HStack {
+                if let lim = t.limit {
+                    Text(v > lim ? "\(v - lim) acima do limite" : "faltam \(lim - v)")
+                    Spacer()
+                    Text("limite\(t.limitEstimated ? " estimado" : "") ") + Text("\(lim)").bold().foregroundColor(.white)
+                } else {
+                    Text("sem limite definido"); Spacer()
+                }
+            }
+            .font(.footnote).foregroundStyle(Color.velDim)
+        }
+        .frame(maxWidth: 520)
+    }
+
+    private var stats: some View {
+        HStack(spacing: 0) {
+            stat("\(t.displayMax)", "máx")
+            Divider().overlay(Color.velLine)
+            stat("\(t.displayAvg)", "média")
+            Divider().overlay(Color.velLine)
+            stat(t.displayDist, t.unit.distLabel)
+            Divider().overlay(Color.velLine)
+            stat(t.displayTime, "tempo")
+        }
+        .frame(height: 64)
+        .overlay(alignment: .top) { Rectangle().fill(Color.velLine).frame(height: 1) }
+    }
+
+    private func stat(_ value: String, _ label: String) -> some View {
+        VStack(spacing: 2) {
+            Text(value).font(.system(size: 24, weight: .bold)).monospacedDigit()
+            Text(label).font(.footnote).foregroundStyle(Color.velDim)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var startButton: some View {
+        Button {
+            t.running ? t.stop() : t.start()
+        } label: {
+            Text(t.running ? "Parar viagem" : "Iniciar viagem")
+                .font(.headline)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(t.running ? Color(hex: 0x1C2428) : Color.velAcc, in: RoundedRectangle(cornerRadius: 14))
+                .foregroundStyle(t.running ? Color.white : Color(hex: 0x002200))
+        }
+        .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 4)
+        .alert("Localização negada", isPresented: Binding(get: { t.authDenied && !t.running }, set: { if !$0 { t.dismissAuthAlert() } })) {
+            Button("Abrir Ajustes") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            }
+            Button("Fechar", role: .cancel) {}
+        } message: {
+            Text("Libere a localização para o Velocímetro nos Ajustes do iPhone.")
+        }
+    }
+}
+
+struct SettingsView: View {
+    @ObservedObject var t: SpeedTracker
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("Limite", selection: $t.limitMode) {
+                        Text("Auto").tag(-1)
+                        Text("Off").tag(0)
+                        ForEach([40, 60, 80, 100, 110], id: \.self) { Text("\($0)").tag($0) }
+                    }
+                } header: { Text("Limite de velocidade") } footer: {
+                    Text("“Auto” usa o limite cadastrado no OpenStreetMap. Quando a via não tem limite cadastrado, o app estima pelo tipo de via (CTB) e mostra a placa com borda tracejada. Sempre obedeça à sinalização. Rua e limite: © colaboradores do OpenStreetMap.")
+                }
+                Section("Unidade") {
+                    Picker("Unidade", selection: $t.unit) {
+                        ForEach(SpeedUnit.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                }
+                Section("Viagem") {
+                    Button("Zerar máx, média e distância", role: .destructive) { t.resetTrip() }
+                }
+            }
+            .navigationTitle("Ajustes")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}

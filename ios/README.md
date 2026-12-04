@@ -1,0 +1,47 @@
+# Velocímetro para iPhone (com CarPlay)
+
+App nativo em SwiftUI que mede a velocidade pelo GPS, mostra a rua e o limite da via (OpenStreetMap)
+e mantém uma **Live Activity** com velocidade, limite e rua. No iOS 26 essa Live Activity aparece no
+painel do **CarPlay**, sem precisar de app próprio de CarPlay.
+
+## Estrutura
+
+| Pasta | O que tem |
+|---|---|
+| `Velocimetro/` | App: tela com mostrador em arco, GPS, consulta de rua e limite |
+| `VelocimetroWidget/` | Extensão com a Live Activity (CarPlay, tela bloqueada, Dynamic Island) |
+| `Shared/` | Código usado pelos dois: dados da Live Activity, placa de limite, cores |
+| `project.yml` | Receita do projeto para o XcodeGen |
+
+## Como abrir e rodar
+
+1. Instale o **Xcode** pela App Store e abra uma vez para aceitar a licença.
+2. Aponte as ferramentas para ele (pede senha):
+   ```bash
+   sudo xcode-select -s /Applications/Xcode.app
+   ```
+3. Instale o XcodeGen e gere o projeto:
+   ```bash
+   brew install xcodegen
+   ```
+   ```bash
+   cd ios && xcodegen
+   ```
+4. Abra `Velocimetro.xcodeproj`. Em **Signing & Capabilities**, escolha o seu time nos dois alvos
+   (`Velocimetro` e `VelocimetroWidget`).
+5. Conecte o iPhone e rode (⌘R). Toque em **Iniciar viagem** e permita a localização.
+
+## Testar no CarPlay
+
+- **No carro:** com o iPhone no iOS 26, inicie a viagem e conecte ao CarPlay. A Live Activity aparece
+  no painel; se não aparecer, confira em Ajustes › Geral › CarPlay › (seu carro) se widgets e
+  atividades ao vivo estão ligados.
+- **No Mac:** baixe o *Additional Tools for Xcode* (developer.apple.com/download) e use o CarPlay Simulator
+  com o iPhone conectado por cabo.
+
+## Observações
+
+- A Live Activity é atualizada no máximo uma vez por segundo e só quando algum valor muda.
+- No CarPlay ela não é interativa; para parar a viagem, use o app no iPhone.
+- Rua e limite: © colaboradores do OpenStreetMap. Quando a via não tem limite cadastrado, o app
+  estima pelo tipo de via (CTB) e a placa aparece tracejada. Sempre obedeça à sinalização.

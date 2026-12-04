@@ -1,0 +1,61 @@
+name: Velocimetro
+options:
+  bundleIdPrefix: com.geosoftbr
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    # Preencha com o seu Team ID (Xcode > Settings > Accounts) ou escolha o time na aba Signing.
+    DEVELOPMENT_TEAM: ""
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Velocimetro:
+    type: application
+    platform: iOS
+    sources:
+      - Velocimetro
+      - Shared
+    info:
+      path: Velocimetro/Info.plist
+      properties:
+        CFBundleDisplayName: Velocímetro
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSLocationWhenInUseUsageDescription: O velocímetro usa o GPS para medir a sua velocidade e identificar a rua e o limite da via.
+        NSLocationAlwaysAndWhenInUseUsageDescription: Com a viagem iniciada, o GPS continua ativo em segundo plano para atualizar a velocidade no CarPlay e na tela bloqueada.
+        UIBackgroundModes:
+          - location
+        NSSupportsLiveActivities: true
+        NSSupportsLiveActivitiesFrequentUpdates: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.geosoftbr.velocimetro
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    dependencies:
+      - target: VelocimetroWidget
+  VelocimetroWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - VelocimetroWidget
+      - Shared
+    info:
+      path: VelocimetroWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Velocímetro
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.geosoftbr.velocimetro.widget
+        TARGETED_DEVICE_FAMILY: "1"
