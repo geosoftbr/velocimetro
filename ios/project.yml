@@ -19,6 +19,8 @@ targets:
     sources:
       - Velocimetro
       - Shared
+      - path: Rotas
+        buildPhase: none
     info:
       path: Velocimetro/Info.plist
       properties:

@@ -50,6 +50,7 @@
 /* Begin PBXFileReference section */
 		079F38AF56CE7653654EDB32 /* Velocimetro.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Velocimetro.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		2DB016CD15E6858CD73DA5A7 /* SpeedLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeedLiveActivity.swift; sourceTree = "<group>"; };
+		38180549ACD92829F318BAD3 /* AvPaulista.gpx */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = AvPaulista.gpx; sourceTree = "<group>"; };
 		4BFB16A85631ACA9C39951CA /* RoadLookup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoadLookup.swift; sourceTree = "<group>"; };
 		4C13E36BE70DAB7A01119FD7 /* SpeedTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeedTracker.swift; sourceTree = "<group>"; };
 		6E20661FF55D8B7585AB331A /* VelocimetroWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = VelocimetroWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -65,6 +66,14 @@
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
+		16EFC28C44A25B130BA07EC4 /* Rotas */ = {
+			isa = PBXGroup;
+			children = (
+				38180549ACD92829F318BAD3 /* AvPaulista.gpx */,
+			);
+			path = Rotas;
+			sourceTree = "<group>";
+		};
 		75B4FA4465C97AA9625D4257 /* VelocimetroWidget */ = {
 			isa = PBXGroup;
 			children = (
@@ -91,6 +100,7 @@
 		9BD1A8493DC6C04247474462 = {
 			isa = PBXGroup;
 			children = (
+				16EFC28C44A25B130BA07EC4 /* Rotas */,
 				F007D5BB354A59520CC02BBB /* Shared */,
 				7CF1C834C315FF158C894C3C /* Velocimetro */,
 				75B4FA4465C97AA9625D4257 /* VelocimetroWidget */,
