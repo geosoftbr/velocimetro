@@ -39,6 +39,18 @@ painel do **CarPlay**, sem precisar de app próprio de CarPlay.
 - **No Mac:** baixe o *Additional Tools for Xcode* (developer.apple.com/download) e use o CarPlay Simulator
   com o iPhone conectado por cabo.
 
+## Histórico de viagens
+
+- Ao tocar em **Iniciar viagem**, o app grava o local de início assim que o GPS tiver uma leitura boa
+  (até ±50 m). Ao tocar em **Parar viagem**, grava o local de chegada, o tempo decorrido, a distância
+  e a velocidade máxima. O endereço vem do OpenStreetMap.
+- Fica em **Ajustes › Histórico de viagens**, protegido por Face ID (ou código do iPhone).
+- Os registros ficam no **Keychain do iCloud**: criptografados de ponta a ponta, acessíveis só por este
+  app e sincronizados entre os aparelhos da mesma conta com "Senhas e Chaves" ligado no iCloud.
+  CloudKit e iCloud Drive exigiriam conta paga de desenvolvedor; o Keychain funciona com o time gratuito.
+- Os itens ficam presos ao Team ID e ao Bundle ID: se um dos dois mudar, o app novo não enxerga
+  o histórico antigo.
+
 ## Observações
 
 - A Live Activity é atualizada no máximo uma vez por segundo e só quando algum valor muda.

@@ -38,7 +38,17 @@ final class RoadLookup {
         lastLocation = loc
         lastTime = Date()
         defer { busy = false }
+        return await Self.fetch(loc)
+    }
 
+    /// Endereço curto para o histórico: "Av. Paulista · Bela Vista · São Paulo".
+    static func address(for loc: CLLocation) async -> String? {
+        guard let info = await fetch(loc) else { return nil }
+        let parts = [info.name, info.area].filter { !$0.isEmpty }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private static func fetch(_ loc: CLLocation) async -> RoadInfo? {
         var comps = URLComponents(string: "https://nominatim.openstreetmap.org/reverse")!
         comps.queryItems = [
             .init(name: "format", value: "jsonv2"),
@@ -71,13 +81,13 @@ final class RoadLookup {
         let cidade = s("city") ?? s("town") ?? s("village") ?? s("municipality")
         info.area = [bairro, cidade].compactMap { $0 }.joined(separator: " · ")
 
-        var lim = Self.parseMax(x["maxspeed"] as? String)
+        var lim = parseMax(x["maxspeed"] as? String)
         if lim == nil {
-            let f = Self.parseMax(x["maxspeed:forward"] as? String)
-            let b = Self.parseMax(x["maxspeed:backward"] as? String)
+            let f = parseMax(x["maxspeed:forward"] as? String)
+            let b = parseMax(x["maxspeed:backward"] as? String)
             if f != nil || b != nil { lim = min(f ?? .max, b ?? .max) }
         }
-        if lim == nil, isRoad, s("country_code") == "br", let est = Self.ctb[type] {
+        if lim == nil, isRoad, s("country_code") == "br", let est = ctb[type] {
             lim = est
             info.estimated = true
         }

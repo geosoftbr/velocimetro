@@ -4,6 +4,7 @@ options:
   deploymentTarget:
     iOS: "18.0"
   createIntermediateGroups: true
+  developmentLanguage: pt-BR
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -25,6 +26,8 @@ targets:
       path: Velocimetro/Info.plist
       properties:
         CFBundleDisplayName: Velocímetro
+        CFBundleDevelopmentRegion: pt-BR
+        CFBundleLocalizations: [pt-BR]
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
         UIStatusBarStyle: UIStatusBarStyleLightContent
@@ -33,6 +36,7 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         NSLocationWhenInUseUsageDescription: O velocímetro usa o GPS para medir a sua velocidade e identificar a rua e o limite da via.
+        NSFaceIDUsageDescription: O Face ID protege o histórico de viagens, para que só você veja onde esteve.
         NSMotionUsageDescription: O painel para nerds usa o barômetro para mostrar a pressão e a altitude.
         NSLocationAlwaysAndWhenInUseUsageDescription: Com a viagem iniciada, o GPS continua ativo em segundo plano para atualizar a velocidade no CarPlay e na tela bloqueada.
         UIBackgroundModes:

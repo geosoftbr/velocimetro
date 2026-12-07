@@ -51,6 +51,10 @@ final class SpeedTracker: NSObject, ObservableObject {
     private var lastPushed: SpeedActivityAttributes.ContentState?
     private var lastPushTime = Date.distantPast
     private var wantsStart = false
+    // Registro da viagem atual (histórico no Keychain do iCloud)
+    @Published private(set) var record: TripRecord?
+    @Published private(set) var recordError: String?
+    private var recordDistBase: Double = 0
 
     override init() {
         unit = SpeedUnit(rawValue: UserDefaults.standard.string(forKey: "unit") ?? "") ?? .kmh
@@ -110,6 +114,7 @@ final class SpeedTracker: NSObject, ObservableObject {
         manager.startUpdatingLocation()
         running = true
         UIApplication.shared.isIdleTimerDisabled = true
+        beginRecord()
         startActivity()
         watchdog?.invalidate()
         watchdog = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
@@ -118,6 +123,7 @@ final class SpeedTracker: NSObject, ObservableObject {
     }
 
     func stop() {
+        finishRecord()
         manager.stopUpdatingLocation()
         manager.allowsBackgroundLocationUpdates = false
         bgSession?.invalidate()
@@ -180,6 +186,7 @@ final class SpeedTracker: NSObject, ObservableObject {
         if sm > trip.max, a <= 30 { trip.max = sm }
         last = loc
         saveTrip()
+        updateRecord(loc, speed: sm)
 
         if lookup.shouldLookup(loc) {
             Task {
@@ -189,6 +196,78 @@ final class SpeedTracker: NSObject, ObservableObject {
             }
         }
         pushActivity()
+    }
+
+    // MARK: - Histórico de viagens
+
+    private func beginRecord() {
+        recordDistBase = trip.dist
+        record = TripRecord()
+        persistRecord()
+    }
+
+    /// Grava o local de início na primeira leitura boa e mantém distância e máxima da viagem.
+    private func updateRecord(_ loc: CLLocation, speed: Double) {
+        guard var r = record else { return }
+        r.distance = max(0, trip.dist - recordDistBase)
+        if speed > r.maxSpeed, loc.horizontalAccuracy <= 30 { r.maxSpeed = speed }
+        if r.start == nil, loc.horizontalAccuracy >= 0, loc.horizontalAccuracy <= 50 {
+            r.start = .init(loc)
+            record = r
+            persistRecord()
+            let id = r.id
+            Task {
+                guard let addr = await RoadLookup.address(for: loc) else { return }
+                self.setAddress(addr, start: true, id: id)
+            }
+            return
+        }
+        record = r
+        // grava de tempos em tempos, para não perder a viagem se o app for fechado
+        if Date().timeIntervalSince(lastRecordSave) >= 30 { persistRecord() }
+    }
+
+    private func finishRecord() {
+        guard var r = record else { return }
+        r.endedAt = Date()
+        r.distance = max(0, trip.dist - recordDistBase)
+        if let loc = last, loc.horizontalAccuracy >= 0, loc.horizontalAccuracy <= 100 {
+            r.end = .init(loc)
+            let id = r.id
+            Task {
+                guard let addr = await RoadLookup.address(for: loc) else { return }
+                self.setAddress(addr, start: false, id: id)
+            }
+        }
+        record = r
+        persistRecord()
+        record = nil
+        lastFinished = r
+    }
+
+    /// Endereço chega depois (consulta na internet): atualiza o registro já gravado.
+    private func setAddress(_ addr: String, start: Bool, id: UUID) {
+        var r: TripRecord
+        if let cur = record, cur.id == id { r = cur }
+        else if let fin = lastFinished, fin.id == id { r = fin }
+        else { return }
+        if start { r.start?.address = addr } else { r.end?.address = addr }
+        if record?.id == id { record = r } else { lastFinished = r }
+        save(r)
+    }
+
+    private var lastFinished: TripRecord?
+    private var lastRecordSave = Date.distantPast
+
+    private func persistRecord() {
+        guard let r = record else { return }
+        save(r)
+    }
+
+    private func save(_ r: TripRecord) {
+        lastRecordSave = Date()
+        do { try TripStore.save(r); recordError = nil }
+        catch { recordError = error.localizedDescription }
     }
 
     // MARK: - Live Activity (tela bloqueada, Dynamic Island e CarPlay)

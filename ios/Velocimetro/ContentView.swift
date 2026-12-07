@@ -257,6 +257,11 @@ struct SettingsView: View {
                     .pickerStyle(.segmented)
                 }
                 Section("Viagem") {
+                    NavigationLink {
+                        TripHistoryView(t: t)
+                    } label: {
+                        Label("Histórico de viagens", systemImage: "clock.arrow.circlepath")
+                    }
                     Button("Zerar máx, média e distância", role: .destructive) { t.resetTrip() }
                 }
                 Section {
