@@ -47,6 +47,10 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies:
       - target: VelocimetroWidget
+    # Esquema do app, salvo no projeto. Rode sempre este (não o do widget, que tenta abrir
+    # um widget de tela inicial que a extensão não tem e falha no iPhone).
+    scheme:
+      gatherCoverageData: false
   VelocimetroWidget:
     type: app-extension
     platform: iOS
