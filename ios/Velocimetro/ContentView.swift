@@ -45,9 +45,10 @@ struct ContentView: View {
         .preferredColorScheme(.dark)
         .sheet(isPresented: $showSettings) { SettingsView(t: t).presentationDetents([.medium, .large]) }
         .sheet(isPresented: $showNerd) { NerdPanelView(t: t, tel: tel) }
-        .onAppear(perform: syncTelemetry)
+        .onAppear { t.telemetry = tel; syncTelemetry() }
         .onChange(of: telemetry) { syncTelemetry() }
         .onChange(of: scenePhase) { syncTelemetry() }
+        .onChange(of: t.running) { syncTelemetry() }
         .task {
             #if DEBUG
             // Para testes no simulador: `-autostart` inicia a viagem sem tocar na tela.
@@ -61,9 +62,10 @@ struct ContentView: View {
         }
     }
 
-    /// Sensores ligados só com a telemetria ativada e o app na frente, para poupar bateria.
+    /// Sensores ligados só com a telemetria ativada, com o app na frente ou com uma viagem em
+    /// andamento (para o CarPlay e o relógio receberem a telemetria com a tela bloqueada).
     private func syncTelemetry() {
-        if telemetry && scenePhase == .active { tel.start() } else { tel.stop() }
+        if telemetry && (scenePhase == .active || t.running) { tel.start() } else { tel.stop() }
     }
 
     // MARK: Partes da tela

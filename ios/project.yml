@@ -39,8 +39,14 @@ targets:
         NSFaceIDUsageDescription: O Face ID protege o histórico de viagens, para que só você veja onde esteve.
         NSMotionUsageDescription: O painel para nerds usa o barômetro para mostrar a pressão e a altitude.
         NSLocationAlwaysAndWhenInUseUsageDescription: Com a viagem iniciada, o GPS continua ativo em segundo plano para atualizar a velocidade no CarPlay e na tela bloqueada.
+        # fetch e processing: mantidos de propósito (pedido do dono do app; com eles a
+        # Live Activity seguiu atualizando com a tela bloqueada). Não remover.
         UIBackgroundModes:
           - location
+          - fetch
+          - processing
+        BGTaskSchedulerPermittedIdentifiers:
+          - com.geosoftbr.velocimetro.refresh
         NSSupportsLiveActivities: true
         NSSupportsLiveActivitiesFrequentUpdates: true
         ITSAppUsesNonExemptEncryption: false

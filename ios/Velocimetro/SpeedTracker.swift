@@ -258,6 +258,8 @@ final class SpeedTracker: NSObject, ObservableObject {
 
     private var lastFinished: TripRecord?
     private var lastRecordSave = Date.distantPast
+    /// Sensores, para enviar o resumo da telemetria à Live Activity (CarPlay e Apple Watch).
+    weak var telemetry: Telemetry?
 
     private func persistRecord() {
         guard let r = record else { return }
@@ -273,8 +275,25 @@ final class SpeedTracker: NSObject, ObservableObject {
     // MARK: - Live Activity (tela bloqueada, Dynamic Island e CarPlay)
 
     private var activityState: SpeedActivityAttributes.ContentState {
-        .init(speed: displaySpeed, limit: limit, limitEstimated: limitEstimated,
-              road: road.name.isEmpty ? "Velocímetro" : road.name, unit: unit.label)
+        var s = SpeedActivityAttributes.ContentState(
+            speed: displaySpeed, limit: limit, limitEstimated: limitEstimated,
+            road: road.name.isEmpty ? "Velocímetro" : road.name, unit: unit.label)
+        if let r = record {
+            s.startedAt = r.startedAt
+            s.distance = TripFormat.distance(r.distance, unit)
+        }
+        if defaults.bool(forKey: "telemetry"), let tel = telemetry {
+            if tel.hasDeviceMotion {
+                // arredonda para não gerar atualizações por ruído
+                s.gForce = (tel.gHorizontal * 20).rounded() / 20
+                s.gPeak = (tel.gPeak * 20).rounded() / 20
+            }
+            if let a = tel.absoluteAltitude { s.altitude = Int(a.rounded()) }
+            else if let f = fix, f.verticalAccuracy >= 0 { s.altitude = Int(f.altitude.rounded()) }
+            s.thermal = tel.thermalText
+            s.thermalLevel = tel.thermal.rawValue
+        }
+        return s
     }
 
     private func startActivity() {

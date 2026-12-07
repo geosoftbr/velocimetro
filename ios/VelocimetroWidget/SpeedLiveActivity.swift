@@ -9,8 +9,8 @@ struct VelocimetroWidgetBundle: WidgetBundle {
     }
 }
 
-/// Live Activity da viagem. O tamanho .small é o usado pelo CarPlay (iOS 26) e pelo Apple Watch;
-/// o .medium é o da tela bloqueada do iPhone.
+/// Live Activity da viagem. O tamanho .small é o usado pelo CarPlay (iOS 26) e pelo Apple Watch
+/// (a Apple não diz ao widget qual dos dois está mostrando); o .medium é o da tela bloqueada do iPhone.
 struct SpeedLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: SpeedActivityAttributes.self) { context in
@@ -64,24 +64,51 @@ struct SpeedActivityView: View {
         }
     }
 
-    /// CarPlay / Apple Watch: velocidade grande, placa e barra até o limite.
+    /// CarPlay / Apple Watch (mesmo formato .small): resumo da viagem, sem velocidade ao vivo,
+    /// porque o relógio recebe as atualizações com atraso e o número pareceria travado.
     private var small: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: -4) {
-                    Text("\(state.speed)")
-                        .font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit()
-                        .foregroundStyle(state.isOver ? Color.velBad : .white)
-                        .minimumScaleFactor(0.6)
-                    Text(state.unit).font(.caption2.weight(.semibold)).foregroundStyle(Color.velDim)
-                }
-                Spacer(minLength: 4)
-                LimitSign(limit: state.limit, estimated: state.limitEstimated, size: 40)
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .center, spacing: 6) {
+                Text(state.road)
+                    .font(.system(size: 13, weight: .bold)).lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                LimitSign(limit: state.limit, estimated: state.limitEstimated, size: 26)
             }
-            LimitBar(state: state).frame(height: 6)
-            Text(state.road).font(.caption2.weight(.semibold)).lineLimit(1).foregroundStyle(.white.opacity(0.85))
+            if state.gForce != nil || state.altitude != nil || state.thermal != nil {
+                HStack(spacing: 10) {
+                    if let g = state.gForce {
+                        metric("G", String(format: "%.2f", g).replacingOccurrences(of: ".", with: ","),
+                               g >= 0.4 ? .velWarn : .white)
+                    }
+                    if let a = state.altitude { metric("ALT", "\(a) m", .white) }
+                    if let th = state.thermal { metric("TEMP", th, thermalColor) }
+                }
+            }
+            HStack(spacing: 10) {
+                if let start = state.startedAt {
+                    Label { Text(start, style: .timer).monospacedDigit() } icon: { Image(systemName: "timer") }
+                }
+                if let d = state.distance {
+                    Label(d, systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                }
+            }
+            .font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.velDim)
+            .labelStyle(.titleAndIcon).lineLimit(1).minimumScaleFactor(0.7)
         }
-        .padding(10)
+        .padding(.horizontal, 10).padding(.vertical, 8)
+    }
+
+    private func metric(_ label: String, _ value: String, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(label).font(.system(size: 8, weight: .semibold)).foregroundStyle(Color.velDim)
+            Text(value).font(.system(size: 15, weight: .bold, design: .rounded)).monospacedDigit()
+                .foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
+        }
+    }
+
+    private var thermalColor: Color {
+        switch state.thermalLevel { case 0: .velAcc; case 1: .velWarn; default: .velBad }
     }
 
     /// Tela bloqueada do iPhone.
