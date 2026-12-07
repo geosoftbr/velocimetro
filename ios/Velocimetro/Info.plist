@@ -20,10 +20,14 @@
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Com a viagem iniciada, o GPS continua ativo em segundo plano para atualizar a velocidade no CarPlay e na tela bloqueada.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>O velocímetro usa o GPS para medir a sua velocidade e identificar a rua e o limite da via.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>O painel para nerds usa o barômetro para mostrar a pressão e a altitude.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSSupportsLiveActivitiesFrequentUpdates</key>

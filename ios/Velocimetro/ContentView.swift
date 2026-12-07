@@ -4,7 +4,11 @@ struct ContentView: View {
     @StateObject private var t = SpeedTracker()
     @State private var showSettings = false
     @State private var blink = false
+    @State private var showNerd = false
+    @AppStorage("telemetry") private var telemetry = false
+    @StateObject private var tel = Telemetry()
     @Environment(\.verticalSizeClass) private var vClass
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ZStack {
@@ -13,19 +17,37 @@ struct ContentView: View {
                 topBar
                 street
                 if vClass == .compact {
-                    HStack(spacing: 24) { gauge; limitBar.frame(maxWidth: 260) }
-                        .frame(maxHeight: .infinity)
+                    HStack(spacing: 24) {
+                        gauge
+                        VStack(spacing: 16) {
+                            if telemetry { telemetryStrip }
+                            limitBar
+                        }
+                        .frame(maxWidth: 300)
+                    }
+                    .frame(maxHeight: .infinity)
                 } else {
-                    VStack(spacing: 12) { gauge; limitBar }
-                        .padding(.horizontal, 16)
-                        .frame(maxHeight: .infinity)
+                    VStack(spacing: 12) {
+                        if telemetry { telemetryStrip.frame(maxWidth: 560) }
+                        Spacer(minLength: 0)
+                        gauge
+                        limitBar
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, telemetry ? 8 : 0)
+                    .frame(maxHeight: .infinity)
                 }
                 stats
                 startButton
             }
         }
         .preferredColorScheme(.dark)
-        .sheet(isPresented: $showSettings) { SettingsView(t: t).presentationDetents([.medium]) }
+        .sheet(isPresented: $showSettings) { SettingsView(t: t).presentationDetents([.medium, .large]) }
+        .sheet(isPresented: $showNerd) { NerdPanelView(t: t, tel: tel) }
+        .onAppear(perform: syncTelemetry)
+        .onChange(of: telemetry) { syncTelemetry() }
+        .onChange(of: scenePhase) { syncTelemetry() }
         .task {
             #if DEBUG
             // Para testes no simulador: `-autostart` inicia a viagem sem tocar na tela.
@@ -39,13 +61,37 @@ struct ContentView: View {
         }
     }
 
+    /// Sensores ligados só com a telemetria ativada e o app na frente, para poupar bateria.
+    private func syncTelemetry() {
+        if telemetry && scenePhase == .active { tel.start() } else { tel.stop() }
+    }
+
     // MARK: Partes da tela
+
+    private var telemetryStrip: some View {
+        TelemetryStrip(tel: tel, fix: t.fix)
+            .onTapGesture { showNerd = true }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint("Abre o painel para nerds")
+    }
 
     private var topBar: some View {
         HStack {
             Circle().fill(dotColor).frame(width: 10, height: 10)
-            Text(t.status).font(.subheadline).foregroundStyle(Color.velDim)
+            Text(t.status).font(.subheadline).foregroundStyle(Color.velDim).lineLimit(1)
             Spacer()
+            ExpiryBadge()
+            if telemetry {
+                Button { showNerd = true } label: {
+                    Image(systemName: "waveform.path.ecg")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(width: 44, height: 44)
+                        .background(Color(hex: 0x111619), in: RoundedRectangle(cornerRadius: 10))
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.velLine))
+                }
+                .foregroundStyle(Color.velAcc)
+                .accessibilityLabel("Painel para nerds")
+            }
             Button { showSettings = true } label: {
                 Text("Ajustes").font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 12).frame(minHeight: 44)
@@ -170,8 +216,27 @@ struct ContentView: View {
     }
 }
 
+/// Contador até a assinatura do app vencer (perfil gratuito do Xcode dura 7 dias).
+struct ExpiryBadge: View {
+    var body: some View {
+        if let p = ProvisioningInfo.current {
+            TimelineView(.periodic(from: .now, by: 60)) { ctx in
+                let left = p.remaining(from: ctx.date)
+                let color: Color = left < 86400 ? .velBad : (left < 2 * 86400 ? .velWarn : .velDim)
+                Label(p.countdown(from: ctx.date), systemImage: "hourglass")
+                    .font(.caption.weight(.semibold)).monospacedDigit()
+                    .foregroundStyle(color)
+                    .padding(.horizontal, 8).frame(minHeight: 28)
+                    .overlay(Capsule().stroke(color.opacity(0.5)))
+                    .accessibilityLabel("App expira em \(p.countdown(from: ctx.date))")
+            }
+        }
+    }
+}
+
 struct SettingsView: View {
     @ObservedObject var t: SpeedTracker
+    @AppStorage("telemetry") private var telemetry = false
 
     var body: some View {
         NavigationStack {
@@ -193,6 +258,19 @@ struct SettingsView: View {
                 }
                 Section("Viagem") {
                     Button("Zerar máx, média e distância", role: .destructive) { t.resetTrip() }
+                }
+                Section {
+                    Toggle("Telemetria", isOn: $telemetry)
+                } footer: {
+                    Text("Mostra um botão na tela principal que abre o painel para nerds: força G, altitude, barômetro, GPS bruto e estado térmico do iPhone.")
+                }
+                if let p = ProvisioningInfo.current {
+                    Section {
+                        LabeledContent("Expira em", value: p.countdown())
+                        LabeledContent("Data", value: p.expiration.formatted(date: .abbreviated, time: .shortened))
+                    } header: { Text("Assinatura do app") } footer: {
+                        Text("Instalado pelo Xcode com o time gratuito, o app vale 7 dias. Antes de vencer, conecte o iPhone e rode de novo pelo Xcode (⌘R).")
+                    }
                 }
             }
             .navigationTitle("Ajustes")

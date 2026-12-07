@@ -15,9 +15,12 @@
 		622DEB0A76F14CDF005F268A /* Color+Hex.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF0DEB629CD96DC3676BB08C /* Color+Hex.swift */; };
 		66E57B5CCB675F25F0D4C321 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 916A47C7806FC61ABCF743ED /* ContentView.swift */; };
 		66F9D017AC5C9C378764028D /* SpeedTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C13E36BE70DAB7A01119FD7 /* SpeedTracker.swift */; };
+		7600246AE14A545A20E3038A /* ProvisioningInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D3232740D3C77256714CEE7 /* ProvisioningInfo.swift */; };
 		84599FB957DBC0409CA21884 /* GaugeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C01F9CAA8B3429EA29D1EB6 /* GaugeView.swift */; };
 		88C932A4BEE5D929F2AC5051 /* LimitSign.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9AA9D930644323A876C03DC /* LimitSign.swift */; };
+		9B5D9C4F0D6CCD4D53206DC0 /* NerdPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EA4A7E35D6FFC50332C5C93 /* NerdPanelView.swift */; };
 		A6A98040C5326678E279E9EA /* VelocimetroApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1A1AE66869BEAC943652FE8 /* VelocimetroApp.swift */; };
+		BAD59822A104F0BBAC5F0CA3 /* Telemetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35F7C4AF70D8A3856B894268 /* Telemetry.swift */; };
 		C6DEA70E3B116B7B4CD326AC /* SpeedActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E5C054914CA64F0EB34A290 /* SpeedActivityAttributes.swift */; };
 		D5194769C8B6A7FEBBA34623 /* VelocimetroWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 6E20661FF55D8B7585AB331A /* VelocimetroWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E6A82361DF465A47CE4C171D /* SpeedLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DB016CD15E6858CD73DA5A7 /* SpeedLiveActivity.swift */; };
@@ -49,7 +52,9 @@
 
 /* Begin PBXFileReference section */
 		079F38AF56CE7653654EDB32 /* Velocimetro.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Velocimetro.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		0EA4A7E35D6FFC50332C5C93 /* NerdPanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NerdPanelView.swift; sourceTree = "<group>"; };
 		2DB016CD15E6858CD73DA5A7 /* SpeedLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeedLiveActivity.swift; sourceTree = "<group>"; };
+		35F7C4AF70D8A3856B894268 /* Telemetry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Telemetry.swift; sourceTree = "<group>"; };
 		38180549ACD92829F318BAD3 /* AvPaulista.gpx */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = AvPaulista.gpx; sourceTree = "<group>"; };
 		4BFB16A85631ACA9C39951CA /* RoadLookup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoadLookup.swift; sourceTree = "<group>"; };
 		4C13E36BE70DAB7A01119FD7 /* SpeedTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeedTracker.swift; sourceTree = "<group>"; };
@@ -59,6 +64,7 @@
 		916A47C7806FC61ABCF743ED /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		9481911DECA10830480D0A8C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		9A279C96505961B33C56BB0C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		9D3232740D3C77256714CEE7 /* ProvisioningInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProvisioningInfo.swift; sourceTree = "<group>"; };
 		9E5C054914CA64F0EB34A290 /* SpeedActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeedActivityAttributes.swift; sourceTree = "<group>"; };
 		D9AA9D930644323A876C03DC /* LimitSign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LimitSign.swift; sourceTree = "<group>"; };
 		E1A1AE66869BEAC943652FE8 /* VelocimetroApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VelocimetroApp.swift; sourceTree = "<group>"; };
@@ -90,8 +96,11 @@
 				916A47C7806FC61ABCF743ED /* ContentView.swift */,
 				8C01F9CAA8B3429EA29D1EB6 /* GaugeView.swift */,
 				8A0800B5CF8A52AE3ED0383E /* Info.plist */,
+				0EA4A7E35D6FFC50332C5C93 /* NerdPanelView.swift */,
+				9D3232740D3C77256714CEE7 /* ProvisioningInfo.swift */,
 				4BFB16A85631ACA9C39951CA /* RoadLookup.swift */,
 				4C13E36BE70DAB7A01119FD7 /* SpeedTracker.swift */,
+				35F7C4AF70D8A3856B894268 /* Telemetry.swift */,
 				E1A1AE66869BEAC943652FE8 /* VelocimetroApp.swift */,
 			);
 			path = Velocimetro;
@@ -177,11 +186,11 @@
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					3158DF398C71FE25D6B21EAD = {
-						DevelopmentTeam = "";
+						DevelopmentTeam = 85FDBS5W6S;
 						ProvisioningStyle = Automatic;
 					};
 					446F708CAC1A004A282FF98D = {
-						DevelopmentTeam = "";
+						DevelopmentTeam = 85FDBS5W6S;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -237,9 +246,12 @@
 				66E57B5CCB675F25F0D4C321 /* ContentView.swift in Sources */,
 				84599FB957DBC0409CA21884 /* GaugeView.swift in Sources */,
 				3050BA1B853E101494C60882 /* LimitSign.swift in Sources */,
+				9B5D9C4F0D6CCD4D53206DC0 /* NerdPanelView.swift in Sources */,
+				7600246AE14A545A20E3038A /* ProvisioningInfo.swift in Sources */,
 				1EAB23156BA11EF5AB1DEF7B /* RoadLookup.swift in Sources */,
 				C6DEA70E3B116B7B4CD326AC /* SpeedActivityAttributes.swift in Sources */,
 				66F9D017AC5C9C378764028D /* SpeedTracker.swift in Sources */,
+				BAD59822A104F0BBAC5F0CA3 /* Telemetry.swift in Sources */,
 				A6A98040C5326678E279E9EA /* VelocimetroApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -292,7 +304,7 @@
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 85FDBS5W6S;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
@@ -352,7 +364,7 @@
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 85FDBS5W6S;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;

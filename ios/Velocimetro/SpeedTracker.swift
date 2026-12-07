@@ -32,6 +32,8 @@ final class SpeedTracker: NSObject, ObservableObject {
     @Published private(set) var trip: Trip
     @Published private(set) var running = false
     @Published private(set) var authDenied = false
+    /// Última leitura do GPS, para o painel para nerds.
+    @Published private(set) var fix: CLLocation?
 
     // Ajustes
     @Published var unit: SpeedUnit { didSet { defaults.set(unit.rawValue, forKey: "unit"); pushActivity(force: true) } }
@@ -154,6 +156,7 @@ final class SpeedTracker: NSObject, ObservableObject {
 
     private func handle(_ loc: CLLocation) {
         lastFix = Date()
+        fix = loc
         let a = loc.horizontalAccuracy
         accuracy = a
         quality = a <= 15 ? .ok : (a <= 40 ? .weak : .none)

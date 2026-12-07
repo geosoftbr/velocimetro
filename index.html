@@ -17,7 +17,7 @@
 <style>
 :root{--bg:#000;--ink:#f2f5f7;--dim:#7c8790;--line:#1c2226;--acc:#38e1a0;--warn:#ffb020;--bad:#ff4d4d}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;background:var(--bg);color:var(--ink);font-family:Barlow,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+html,body{height:100%;background:var(--bg);color:var(--ink);font-family:Barlow,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #app{flex:1;display:flex;flex-direction:column;transition:transform .2s;min-height:0}
 body.hud #app{transform:scaleY(-1)}
@@ -312,6 +312,22 @@ function onErr(e){
 setInterval(()=>{if(lastFix&&Date.now()-lastFix>6000){$('dot').className='dot';$('acc').textContent='Sinal perdido';smooth=0;render()}},2000);
 
 async function keepAwake(){try{if('wakeLock' in navigator){wake=await navigator.wakeLock.request('screen')}}catch(e){}}
+// Bloqueia o "puxar para atualizar" e o efeito elástico (iOS/Android), sem travar áreas que rolam de verdade.
+let touchY=0;
+document.addEventListener('touchstart',e=>{touchY=e.touches[0].clientY},{passive:true});
+document.addEventListener('touchmove',e=>{
+  if(e.touches.length>1){e.preventDefault();return}
+  for(let el=e.target;el&&el!==document.body;el=el.parentElement){
+    const cs=getComputedStyle(el);
+    if(/(auto|scroll)/.test(cs.overflowY)&&el.scrollHeight>el.clientHeight){
+      const down=e.touches[0].clientY>touchY;
+      if(down&&el.scrollTop<=0)break;               // no topo puxando para baixo: bloqueia
+      if(!down&&el.scrollTop+el.clientHeight>=el.scrollHeight)break;
+      return;                                        // rolagem interna normal
+    }
+  }
+  e.preventDefault();
+},{passive:false});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&watch!==null)keepAwake()});
 
 function start(){
