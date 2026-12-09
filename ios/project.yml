@@ -28,7 +28,10 @@ targets:
         CFBundleDisplayName: Velocímetro
         CFBundleDevelopmentRegion: pt-BR
         CFBundleLocalizations: [pt-BR]
-        UILaunchScreen: {}
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+          UIImageName: LaunchLogo
+          UIImageRespectsSafeAreaInsets: true
         UIUserInterfaceStyle: Dark
         UIStatusBarStyle: UIStatusBarStyleLightContent
         UISupportedInterfaceOrientations:

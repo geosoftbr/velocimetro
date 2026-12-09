@@ -64,45 +64,71 @@ struct SpeedActivityView: View {
         }
     }
 
-    /// CarPlay / Apple Watch (mesmo formato .small): resumo da viagem, sem velocidade ao vivo,
-    /// porque o relógio recebe as atualizações com atraso e o número pareceria travado.
+    /// CarPlay / Apple Watch (mesmo formato .small): velocidade grande, telemetria compacta no meio,
+    /// placa do limite, barra até o limite e nome da via.
     private var small: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(alignment: .center, spacing: 6) {
-                Text(state.road)
-                    .font(.system(size: 13, weight: .bold)).lineLimit(1)
-                    .minimumScaleFactor(0.75)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .center, spacing: 8) {
+                VStack(alignment: .leading, spacing: -4) {
+                    Text("\(state.speed)")
+                        .font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit()
+                        .foregroundStyle(state.isOver ? Color.velBad : .white)
+                        .minimumScaleFactor(0.6)
+                    Text(state.unit).font(.caption2.weight(.semibold)).foregroundStyle(Color.velDim)
+                }
+                .layoutPriority(2)
+                telemetry
                     .frame(maxWidth: .infinity, alignment: .leading)
-                LimitSign(limit: state.limit, estimated: state.limitEstimated, size: 26)
+                LimitSign(limit: state.limit, estimated: state.limitEstimated, size: 40)
+                    .layoutPriority(2)
             }
-            if state.gForce != nil || state.altitude != nil || state.thermal != nil {
-                HStack(spacing: 10) {
-                    if let g = state.gForce {
-                        metric("G", String(format: "%.2f", g).replacingOccurrences(of: ".", with: ","),
-                               g >= 0.4 ? .velWarn : .white)
-                    }
-                    if let a = state.altitude { metric("ALT", "\(a) m", .white) }
-                    if let th = state.thermal { metric("TEMP", th, thermalColor) }
-                }
-            }
-            HStack(spacing: 10) {
-                if let start = state.startedAt {
-                    Label { Text(start, style: .timer).monospacedDigit() } icon: { Image(systemName: "timer") }
-                }
-                if let d = state.distance {
-                    Label(d, systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-                }
-            }
-            .font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.velDim)
-            .labelStyle(.titleAndIcon).lineLimit(1).minimumScaleFactor(0.7)
+            LimitBar(state: state).frame(height: 6)
+            Text(state.road).font(.caption2.weight(.semibold)).lineLimit(1).foregroundStyle(.white.opacity(0.85))
         }
-        .padding(.horizontal, 10).padding(.vertical, 8)
+        .padding(10)
+    }
+
+    /// Bloco compacto entre a velocidade e a placa: G, altitude e temperatura em cima,
+    /// cronômetro e distância da viagem embaixo. Some se não houver nada para mostrar.
+    @ViewBuilder private var telemetry: some View {
+        let hasMetrics = state.gForce != nil || state.altitude != nil || state.thermal != nil
+        let hasTrip = state.startedAt != nil || state.distance != nil
+        if hasMetrics || hasTrip {
+            VStack(alignment: .leading, spacing: 2) {
+                if hasMetrics {
+                    HStack(alignment: .top, spacing: 6) {
+                        if let g = state.gForce {
+                            metric("G", String(format: "%.2f", g).replacingOccurrences(of: ".", with: ","),
+                                   g >= 0.4 ? .velWarn : .white)
+                        }
+                        if let a = state.altitude { metric("ALT", "\(a) m", .white) }
+                        if let th = state.thermal { metric("TEMP", th, thermalColor) }
+                    }
+                }
+                if hasTrip {
+                    HStack(spacing: 6) {
+                        if let start = state.startedAt {
+                            Label { Text(start, style: .timer).monospacedDigit() } icon: { Image(systemName: "timer") }
+                        }
+                        Spacer(minLength: 0)
+                        if let d = state.distance {
+                            Label(d, systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                        }
+                    }
+                    .font(.system(size: 8, weight: .semibold)).foregroundStyle(Color.velDim)
+                    .labelStyle(.titleAndIcon).lineLimit(1).minimumScaleFactor(0.7)
+                }
+            }
+            .padding(.horizontal, 5).padding(.vertical, 3)
+            .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.white.opacity(0.12), lineWidth: 1))
+            .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private func metric(_ label: String, _ value: String, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(label).font(.system(size: 8, weight: .semibold)).foregroundStyle(Color.velDim)
-            Text(value).font(.system(size: 15, weight: .bold, design: .rounded)).monospacedDigit()
+            Text(label).font(.system(size: 7, weight: .semibold)).foregroundStyle(Color.velDim)
+            Text(value).font(.system(size: 12, weight: .bold, design: .rounded)).monospacedDigit()
                 .foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
         }
     }
