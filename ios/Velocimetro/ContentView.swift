@@ -214,21 +214,21 @@ struct ContentView: View {
             let fg: Color = t.running ? .white : Color(hex: 0x002200)
             TimelineView(.animation(paused: pendingSince == nil)) { ctx in
                 let left = pendingSince.map { max(0, confirmDelay - ctx.date.timeIntervalSince($0)) }
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 14)
-                        .fill(left == nil ? base : base.opacity(0.35))
-                    if let left {
-                        // barra que diminui até a confirmação
+                Text(buttonTitle(left: left))
+                    .font(.headline).monospacedDigit()
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .background {
+                        // a barra diminui até a confirmação; fica no fundo para ter a altura do texto
                         GeometryReader { g in
-                            RoundedRectangle(cornerRadius: 14).fill(base)
-                                .frame(width: g.size.width * left / confirmDelay)
+                            ZStack(alignment: .leading) {
+                                RoundedRectangle(cornerRadius: 14).fill(left == nil ? base : base.opacity(0.35))
+                                if let left {
+                                    RoundedRectangle(cornerRadius: 14).fill(base)
+                                        .frame(width: g.size.width * left / confirmDelay)
+                                }
+                            }
                         }
                     }
-                    Text(buttonTitle(left: left))
-                        .font(.headline).monospacedDigit()
-                        .frame(maxWidth: .infinity)
-                }
-                .frame(maxWidth: .infinity, minHeight: 52)
                 .foregroundStyle(fg)
             }
         }
