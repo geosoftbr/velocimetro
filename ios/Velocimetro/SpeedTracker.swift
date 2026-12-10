@@ -278,22 +278,37 @@ final class SpeedTracker: NSObject, ObservableObject {
         var s = SpeedActivityAttributes.ContentState(
             speed: displaySpeed, limit: limit, limitEstimated: limitEstimated,
             road: road.name.isEmpty ? "Velocímetro" : road.name, unit: unit.label)
-        if let r = record {
-            s.startedAt = r.startedAt
-            s.distance = TripFormat.distance(r.distance, unit)
-        }
-        if defaults.bool(forKey: "telemetry"), let tel = telemetry {
-            if tel.hasDeviceMotion {
-                // arredonda para não gerar atualizações por ruído
-                s.gForce = (tel.gHorizontal * 20).rounded() / 20
-                s.gPeak = (tel.gPeak * 20).rounded() / 20
-            }
-            if let a = tel.absoluteAltitude { s.altitude = Int(a.rounded()) }
-            else if let f = fix, f.verticalAccuracy >= 0 { s.altitude = Int(f.altitude.rounded()) }
-            s.thermal = tel.thermalText
-            s.thermalLevel = tel.thermal.rawValue
-        }
+        s.info = WidgetInfo.selected(defaults).compactMap(infoSlot)
         return s
+    }
+
+    /// Só o necessário para a informação escolhida, para não gerar atualizações à toa.
+    private func infoSlot(_ kind: WidgetInfo) -> InfoSlot? {
+        switch kind {
+        case .none:
+            return nil
+        case .time:
+            guard let r = record else { return nil }
+            return InfoSlot(kind: kind, since: r.startedAt)
+        case .distance:
+            guard let r = record else { return nil }
+            return InfoSlot(kind: kind, text: TripFormat.distance(r.distance, unit))
+        case .gForce:
+            guard let tel = telemetry, tel.hasDeviceMotion else { return nil }
+            // arredonda para não gerar atualizações por ruído
+            let g = (tel.gHorizontal * 10).rounded() / 10
+            return InfoSlot(kind: kind, text: String(format: "%.1f g", g).replacingOccurrences(of: ".", with: ","),
+                            level: g >= 0.4 ? 1 : 0)
+        case .altitude:
+            let alt = telemetry?.absoluteAltitude
+                ?? fix.flatMap { $0.verticalAccuracy >= 0 ? $0.altitude : nil }
+            guard let alt else { return nil }
+            return InfoSlot(kind: kind, text: "\(Int((alt / 5).rounded() * 5)) m")
+        case .thermal:
+            let th = telemetry?.thermal ?? ProcessInfo.processInfo.thermalState
+            let level = th == .nominal ? 0 : (th == .fair ? 1 : 2)
+            return InfoSlot(kind: kind, text: telemetry?.thermalText ?? "—", level: level)
+        }
     }
 
     private func startActivity() {

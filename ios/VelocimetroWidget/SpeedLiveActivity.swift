@@ -64,8 +64,8 @@ struct SpeedActivityView: View {
         }
     }
 
-    /// CarPlay / Apple Watch (mesmo formato .small): velocidade grande, telemetria compacta no meio,
-    /// placa do limite, barra até o limite e nome da via.
+    /// CarPlay / Apple Watch (mesmo formato .small): velocidade grande, as duas informações
+    /// escolhidas nos Ajustes, placa do limite, barra até o limite e nome da via.
     private var small: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .center, spacing: 8) {
@@ -77,8 +77,10 @@ struct SpeedActivityView: View {
                     Text(state.unit).font(.caption2.weight(.semibold)).foregroundStyle(Color.velDim)
                 }
                 .layoutPriority(2)
-                telemetry
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 8) {
+                    ForEach(state.info.indices, id: \.self) { infoView(state.info[$0]) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 LimitSign(limit: state.limit, estimated: state.limitEstimated, size: 40)
                     .layoutPriority(2)
             }
@@ -88,53 +90,23 @@ struct SpeedActivityView: View {
         .padding(10)
     }
 
-    /// Bloco compacto entre a velocidade e a placa: G, altitude e temperatura em cima,
-    /// cronômetro e distância da viagem embaixo. Some se não houver nada para mostrar.
-    @ViewBuilder private var telemetry: some View {
-        let hasMetrics = state.gForce != nil || state.altitude != nil || state.thermal != nil
-        let hasTrip = state.startedAt != nil || state.distance != nil
-        if hasMetrics || hasTrip {
-            VStack(alignment: .leading, spacing: 2) {
-                if hasMetrics {
-                    HStack(alignment: .top, spacing: 6) {
-                        if let g = state.gForce {
-                            metric("G", String(format: "%.2f", g).replacingOccurrences(of: ".", with: ","),
-                                   g >= 0.4 ? .velWarn : .white)
-                        }
-                        if let a = state.altitude { metric("ALT", "\(a) m", .white) }
-                        if let th = state.thermal { metric("TEMP", th, thermalColor) }
-                    }
-                }
-                if hasTrip {
-                    HStack(spacing: 6) {
-                        if let start = state.startedAt {
-                            Label { Text(start, style: .timer).monospacedDigit() } icon: { Image(systemName: "timer") }
-                        }
-                        Spacer(minLength: 0)
-                        if let d = state.distance {
-                            Label(d, systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-                        }
-                    }
-                    .font(.system(size: 8, weight: .semibold)).foregroundStyle(Color.velDim)
-                    .labelStyle(.titleAndIcon).lineLimit(1).minimumScaleFactor(0.7)
-                }
+    /// Ícone + valor, discreto, sem moldura.
+    private func infoView(_ slot: InfoSlot) -> some View {
+        HStack(spacing: 2) {
+            Image(systemName: slot.kind.icon)
+            if let since = slot.since {
+                Text(since, style: .timer).monospacedDigit().fixedSize()
+            } else {
+                Text(slot.text).monospacedDigit()
             }
-            .padding(.horizontal, 5).padding(.vertical, 3)
-            .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.white.opacity(0.12), lineWidth: 1))
-            .fixedSize(horizontal: false, vertical: true)
         }
+        .font(.system(size: 13, weight: .semibold, design: .rounded))
+        .foregroundStyle(infoColor(slot.level))
+        .lineLimit(1).minimumScaleFactor(0.6)
     }
 
-    private func metric(_ label: String, _ value: String, _ color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(label).font(.system(size: 7, weight: .semibold)).foregroundStyle(Color.velDim)
-            Text(value).font(.system(size: 12, weight: .bold, design: .rounded)).monospacedDigit()
-                .foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
-        }
-    }
-
-    private var thermalColor: Color {
-        switch state.thermalLevel { case 0: .velAcc; case 1: .velWarn; default: .velBad }
+    private func infoColor(_ level: Int) -> Color {
+        switch level { case 0: .velDim; case 1: .velWarn; default: .velBad }
     }
 
     /// Tela bloqueada do iPhone.

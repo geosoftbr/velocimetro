@@ -6,6 +6,8 @@ struct ContentView: View {
     @State private var blink = false
     @State private var showNerd = false
     @AppStorage("telemetry") private var telemetry = false
+    @AppStorage("widgetInfo1") private var widgetInfo1 = WidgetInfo.defaults[0]
+    @AppStorage("widgetInfo2") private var widgetInfo2 = WidgetInfo.defaults[1]
     @StateObject private var tel = Telemetry()
     @Environment(\.verticalSizeClass) private var vClass
     @Environment(\.scenePhase) private var scenePhase
@@ -49,6 +51,8 @@ struct ContentView: View {
         .onChange(of: telemetry) { syncTelemetry() }
         .onChange(of: scenePhase) { syncTelemetry() }
         .onChange(of: t.running) { syncTelemetry() }
+        .onChange(of: widgetInfo1) { syncTelemetry() }
+        .onChange(of: widgetInfo2) { syncTelemetry() }
         .task {
             #if DEBUG
             // Para testes no simulador: `-autostart` inicia a viagem sem tocar na tela.
@@ -62,10 +66,12 @@ struct ContentView: View {
         }
     }
 
-    /// Sensores ligados só com a telemetria ativada, com o app na frente ou com uma viagem em
-    /// andamento (para o CarPlay e o relógio receberem a telemetria com a tela bloqueada).
+    /// Sensores ligados com a telemetria ativada e o app na frente, ou durante a viagem quando
+    /// uma das informações escolhidas para o CarPlay e o relógio depende deles.
     private func syncTelemetry() {
-        if telemetry && (scenePhase == .active || t.running) { tel.start() } else { tel.stop() }
+        let widgetNeeds = widgetInfo1.needsSensors || widgetInfo2.needsSensors
+        let on = (telemetry && scenePhase == .active) || (t.running && (telemetry || widgetNeeds))
+        if on { tel.start() } else { tel.stop() }
     }
 
     // MARK: Partes da tela
@@ -239,6 +245,8 @@ struct ExpiryBadge: View {
 struct SettingsView: View {
     @ObservedObject var t: SpeedTracker
     @AppStorage("telemetry") private var telemetry = false
+    @AppStorage("widgetInfo1") private var widgetInfo1 = WidgetInfo.defaults[0]
+    @AppStorage("widgetInfo2") private var widgetInfo2 = WidgetInfo.defaults[1]
 
     var body: some View {
         NavigationStack {
@@ -265,6 +273,16 @@ struct SettingsView: View {
                         Label("Histórico de viagens", systemImage: "clock.arrow.circlepath")
                     }
                     Button("Zerar máx, média e distância", role: .destructive) { t.resetTrip() }
+                }
+                Section {
+                    Picker("Primeira", selection: $widgetInfo1) {
+                        ForEach(WidgetInfo.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                    Picker("Segunda", selection: $widgetInfo2) {
+                        ForEach(WidgetInfo.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                } header: { Text("CarPlay e Apple Watch") } footer: {
+                    Text("As duas informações mostradas ao lado da velocidade. Força G, altitude e temperatura ligam os sensores do iPhone durante a viagem.")
                 }
                 Section {
                     Toggle("Telemetria", isOn: $telemetry)
