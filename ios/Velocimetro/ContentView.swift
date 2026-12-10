@@ -5,6 +5,10 @@ struct ContentView: View {
     @State private var showSettings = false
     @State private var blink = false
     @State private var showNerd = false
+    /// Início da contagem para iniciar/parar a viagem (nil = nenhuma ação pendente).
+    @State private var pendingSince: Date?
+    @State private var pendingTask: Task<Void, Never>?
+    private let confirmDelay: TimeInterval = 3
     @AppStorage("telemetry") private var telemetry = false
     @AppStorage("widgetInfo1") private var widgetInfo1 = WidgetInfo.defaults[0]
     @AppStorage("widgetInfo2") private var widgetInfo2 = WidgetInfo.defaults[1]
@@ -50,7 +54,7 @@ struct ContentView: View {
         .onAppear { t.telemetry = tel; syncTelemetry() }
         .onChange(of: telemetry) { syncTelemetry() }
         .onChange(of: scenePhase) { syncTelemetry() }
-        .onChange(of: t.running) { syncTelemetry() }
+        .onChange(of: t.running) { syncTelemetry(); cancelPending() }
         .onChange(of: widgetInfo1) { syncTelemetry() }
         .onChange(of: widgetInfo2) { syncTelemetry() }
         .task {
@@ -202,16 +206,33 @@ struct ContentView: View {
         .frame(maxWidth: .infinity)
     }
 
+    /// Um toque começa uma contagem regressiva; a ação só acontece ao fim dela.
+    /// Tocar de novo durante a contagem cancela.
     private var startButton: some View {
-        Button {
-            t.running ? t.stop() : t.start()
-        } label: {
-            Text(t.running ? "Parar viagem" : "Iniciar viagem")
-                .font(.headline)
+        Button(action: toggleStart) {
+            let base: Color = t.running ? Color(hex: 0x1C2428) : Color.velAcc
+            let fg: Color = t.running ? .white : Color(hex: 0x002200)
+            TimelineView(.animation(paused: pendingSince == nil)) { ctx in
+                let left = pendingSince.map { max(0, confirmDelay - ctx.date.timeIntervalSince($0)) }
+                ZStack(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 14)
+                        .fill(left == nil ? base : base.opacity(0.35))
+                    if let left {
+                        // barra que diminui até a confirmação
+                        GeometryReader { g in
+                            RoundedRectangle(cornerRadius: 14).fill(base)
+                                .frame(width: g.size.width * left / confirmDelay)
+                        }
+                    }
+                    Text(buttonTitle(left: left))
+                        .font(.headline).monospacedDigit()
+                        .frame(maxWidth: .infinity)
+                }
                 .frame(maxWidth: .infinity, minHeight: 52)
-                .background(t.running ? Color(hex: 0x1C2428) : Color.velAcc, in: RoundedRectangle(cornerRadius: 14))
-                .foregroundStyle(t.running ? Color.white : Color(hex: 0x002200))
+                .foregroundStyle(fg)
+            }
         }
+        .accessibilityHint(pendingSince == nil ? "Confirma após \(Int(confirmDelay)) segundos" : "Toque para cancelar")
         .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 4)
         .alert("Localização negada", isPresented: Binding(get: { t.authDenied && !t.running }, set: { if !$0 { t.dismissAuthAlert() } })) {
             Button("Abrir Ajustes") {
@@ -221,6 +242,39 @@ struct ContentView: View {
         } message: {
             Text("Libere a localização para o Velocímetro nos Ajustes do iPhone.")
         }
+    }
+}
+
+extension ContentView {
+    fileprivate func buttonTitle(left: TimeInterval?) -> String {
+        let action = t.running ? "Parar viagem" : "Iniciar viagem"
+        guard let left else { return action }
+        let verb = t.running ? "Parando" : "Iniciando"
+        return "\(verb) em \(Int(left.rounded(.up))) · toque para cancelar"
+    }
+
+    fileprivate func toggleStart() {
+        if pendingSince != nil {
+            cancelPending()
+            return
+        }
+        let wasRunning = t.running
+        pendingSince = Date()
+        pendingTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(confirmDelay))
+            guard !Task.isCancelled, pendingSince != nil else { return }
+            pendingSince = nil
+            pendingTask = nil
+            guard t.running == wasRunning else { return }
+            wasRunning ? t.stop() : t.start()
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+        }
+    }
+
+    fileprivate func cancelPending() {
+        pendingTask?.cancel()
+        pendingTask = nil
+        pendingSince = nil
     }
 }
 
