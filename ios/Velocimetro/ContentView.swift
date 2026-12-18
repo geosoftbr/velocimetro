@@ -12,7 +12,9 @@ struct ContentView: View {
     @AppStorage("telemetry") private var telemetry = false
     @AppStorage("widgetInfo1") private var widgetInfo1 = WidgetInfo.defaults[0]
     @AppStorage("widgetInfo2") private var widgetInfo2 = WidgetInfo.defaults[1]
-    @StateObject private var tel = Telemetry()
+    /// @State, e não @StateObject, de propósito: os sensores publicam 30 vezes por segundo, e observar
+    /// aqui redesenharia a tela toda e os Ajustes, que perderiam toques. Quem mostra os valores observa.
+    @State private var tel = Telemetry()
     @Environment(\.verticalSizeClass) private var vClass
     @Environment(\.scenePhase) private var scenePhase
 
@@ -45,15 +47,30 @@ struct ContentView: View {
                     .frame(maxHeight: .infinity)
                 }
                 stats
+                if let err = t.activityError {
+                    Text(err).font(.footnote).foregroundStyle(Color.velWarn)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 16).padding(.top, 8)
+                }
                 startButton
             }
         }
         .preferredColorScheme(.dark)
-        .sheet(isPresented: $showSettings) { SettingsView(t: t).presentationDetents([.medium, .large]) }
+        .sheet(isPresented: $showSettings) { SettingsView(t: t).equatable().presentationDetents([.medium, .large]) }
         .sheet(isPresented: $showNerd) { NerdPanelView(t: t, tel: tel) }
         .onAppear { t.telemetry = tel; syncTelemetry() }
         .onChange(of: telemetry) { syncTelemetry() }
-        .onChange(of: scenePhase) { syncTelemetry() }
+        .onChange(of: scenePhase) {
+            syncTelemetry()
+            if scenePhase == .active {
+                t.ensureActivity()
+            } else if pendingSince != nil, !t.running {
+                // Saiu do app ou bloqueou a tela durante a contagem: inicia já, porque em segundo
+                // plano o iOS suspende a contagem e não deixa criar o widget.
+                cancelPending()
+                t.start()
+            }
+        }
         .onChange(of: t.running) { syncTelemetry(); cancelPending() }
         .onChange(of: widgetInfo1) { syncTelemetry() }
         .onChange(of: widgetInfo2) { syncTelemetry() }
@@ -296,17 +313,29 @@ struct ExpiryBadge: View {
     }
 }
 
-struct SettingsView: View {
-    @ObservedObject var t: SpeedTracker
+struct SettingsView: View, Equatable {
+    /// Sem observar: cada leitura do GPS redesenharia os menus abertos e o toque se perderia.
+    let t: SpeedTracker
+    @State private var limitMode: Int
+    @State private var unit: SpeedUnit
     @AppStorage("telemetry") private var telemetry = false
     @AppStorage("widgetInfo1") private var widgetInfo1 = WidgetInfo.defaults[0]
     @AppStorage("widgetInfo2") private var widgetInfo2 = WidgetInfo.defaults[1]
+
+    /// Com .equatable(), a tela principal se redesenha sem redesenhar os Ajustes junto.
+    nonisolated static func == (a: SettingsView, b: SettingsView) -> Bool { a.t === b.t }
+
+    init(t: SpeedTracker) {
+        self.t = t
+        _limitMode = State(initialValue: t.limitMode)
+        _unit = State(initialValue: t.unit)
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Limite", selection: $t.limitMode) {
+                    Picker("Limite", selection: $limitMode) {
                         Text("Auto").tag(-1)
                         Text("Off").tag(0)
                         ForEach([40, 60, 80, 100, 110], id: \.self) { Text("\($0)").tag($0) }
@@ -315,7 +344,7 @@ struct SettingsView: View {
                     Text("“Auto” usa o limite cadastrado no OpenStreetMap. Quando a via não tem limite cadastrado, o app estima pelo tipo de via (CTB) e mostra a placa com borda tracejada. Sempre obedeça à sinalização. Rua e limite: © colaboradores do OpenStreetMap.")
                 }
                 Section("Unidade") {
-                    Picker("Unidade", selection: $t.unit) {
+                    Picker("Unidade", selection: $unit) {
                         ForEach(SpeedUnit.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                     .pickerStyle(.segmented)
@@ -352,6 +381,8 @@ struct SettingsView: View {
                     }
                 }
             }
+            .onChange(of: limitMode) { t.limitMode = limitMode }
+            .onChange(of: unit) { t.unit = unit }
             .navigationTitle("Ajustes")
             .navigationBarTitleDisplayMode(.inline)
         }

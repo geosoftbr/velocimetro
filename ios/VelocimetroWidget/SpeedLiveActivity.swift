@@ -67,40 +67,44 @@ struct SpeedActivityView: View {
     /// CarPlay / Apple Watch (mesmo formato .small): velocidade grande, as duas informações
     /// escolhidas nos Ajustes, placa do limite, barra até o limite e nome da via.
     private var small: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .center, spacing: 8) {
-                VStack(alignment: .leading, spacing: -4) {
+                VStack(alignment: .leading, spacing: -6) {
                     Text("\(state.speed)")
-                        .font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit()
+                        .font(.system(size: 36, weight: .bold, design: .rounded)).monospacedDigit()
                         .foregroundStyle(state.isOver ? Color.velBad : .white)
-                        .minimumScaleFactor(0.6)
+                        .lineLimit(1).fixedSize()
                     Text(state.unit).font(.caption2.weight(.semibold)).foregroundStyle(Color.velDim)
                 }
                 .layoutPriority(2)
-                HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
                     ForEach(state.info.indices, id: \.self) { infoView(state.info[$0]) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                LimitSign(limit: state.limit, estimated: state.limitEstimated, size: 40)
+                LimitSign(limit: state.limit, estimated: state.limitEstimated, size: 34)
                     .layoutPriority(2)
             }
-            LimitBar(state: state).frame(height: 6)
-            Text(state.road).font(.caption2.weight(.semibold)).lineLimit(1).foregroundStyle(.white.opacity(0.85))
+            LimitBar(state: state).frame(height: 5)
+            Text(state.road).font(.system(size: 11, weight: .semibold)).lineLimit(1)
+                .minimumScaleFactor(0.8).foregroundStyle(.white.opacity(0.85))
         }
-        .padding(10)
+        .padding(.horizontal, 10).padding(.vertical, 6)
     }
 
     /// Ícone + valor, discreto, sem moldura.
     private func infoView(_ slot: InfoSlot) -> some View {
         HStack(spacing: 2) {
-            Image(systemName: slot.kind.icon)
+            Image(systemName: slot.kind.icon).frame(width: 18)
             if let since = slot.since {
-                Text(since, style: .timer).monospacedDigit().fixedSize()
+                // Sem .fixedSize(): no widget o cronômetro tem largura ideal infinita, o que
+                // derruba a extensão inteira (CarPlay, relógio e tela bloqueada).
+                Text(since, style: .timer).monospacedDigit()
+                    .frame(maxWidth: 52, alignment: .leading)
             } else {
                 Text(slot.text).monospacedDigit()
             }
         }
-        .font(.system(size: 13, weight: .semibold, design: .rounded))
+        .font(.system(size: 12, weight: .semibold, design: .rounded))
         .foregroundStyle(infoColor(slot.level))
         .lineLimit(1).minimumScaleFactor(0.6)
     }
@@ -119,7 +123,7 @@ struct SpeedActivityView: View {
                 Text(state.unit).font(.footnote.weight(.semibold)).foregroundStyle(Color.velDim)
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text(state.road).font(.headline).lineLimit(1)
+                Text(state.road).font(.headline).lineLimit(1).foregroundStyle(.white)
                 LimitBar(state: state).frame(height: 10)
                 Text(caption).font(.caption).foregroundStyle(Color.velDim)
             }
@@ -142,11 +146,21 @@ struct LimitBar: View {
     var body: some View {
         let frac = state.limit == nil ? 0 : state.fraction
         let color: Color = state.isOver ? .velBad : (frac >= 0.9 ? .velWarn : .velAcc)
-        GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.15))
-                Capsule().fill(color).frame(width: max(0, g.size.width * frac))
-            }
+        ZStack {
+            Capsule().fill(Color.white.opacity(0.15))
+            PartialCapsule(fraction: frac).fill(color)
         }
+    }
+}
+
+/// Cápsula que ocupa só uma fração da largura. É uma Shape, e não um GeometryReader, porque este
+/// encerra a extensão quando o sistema propõe uma largura inválida.
+struct PartialCapsule: Shape {
+    var fraction: Double
+
+    func path(in rect: CGRect) -> Path {
+        let w = rect.width * fraction
+        guard w.isFinite, w > 0, rect.height.isFinite else { return Path() }
+        return Capsule().path(in: CGRect(x: rect.minX, y: rect.minY, width: w, height: rect.height))
     }
 }

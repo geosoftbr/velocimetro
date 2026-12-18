@@ -32,6 +32,8 @@ final class SpeedTracker: NSObject, ObservableObject {
     @Published private(set) var trip: Trip
     @Published private(set) var running = false
     @Published private(set) var authDenied = false
+    /// Por que o widget (Live Activity) não pôde ser criado; nil se está tudo certo.
+    @Published private(set) var activityError: String?
     /// Última leitura do GPS, para o painel para nerds.
     @Published private(set) var fix: CLLocation?
 
@@ -312,19 +314,37 @@ final class SpeedTracker: NSObject, ObservableObject {
     }
 
     private func startActivity() {
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+            activityError = "Widget desligado: ative Atividades ao Vivo nos Ajustes do iPhone"
+            return
+        }
         // Fecha atividades antigas que tenham sobrado de outra execução
         for old in Activity<SpeedActivityAttributes>.activities where old.id != activity?.id {
             Task { await old.end(nil, dismissalPolicy: .immediate) }
         }
         guard activity == nil else { return }
         let state = activityState
-        activity = try? Activity.request(
-            attributes: SpeedActivityAttributes(),
-            content: .init(state: state, staleDate: Date().addingTimeInterval(30)),
-            pushType: nil)
+        do {
+            activity = try Activity.request(
+                attributes: SpeedActivityAttributes(),
+                content: .init(state: state, staleDate: Date().addingTimeInterval(30)),
+                pushType: nil)
+            activityError = nil
+        } catch {
+            // Ex.: o iOS só permite criar com o app na frente. ensureActivity() tenta de novo.
+            activityError = "Widget não iniciou: \(error.localizedDescription)"
+            return
+        }
         lastPushed = state
         lastPushTime = Date()
+    }
+
+    /// Recria o widget se ele não foi criado ou foi encerrado (pelo sistema ou dispensado) durante
+    /// a viagem. Chamar com o app na frente: o iOS não permite criar em segundo plano.
+    func ensureActivity() {
+        guard running else { return }
+        if let a = activity, a.activityState == .ended || a.activityState == .dismissed { activity = nil }
+        if activity == nil { startActivity() }
     }
 
     /// Atualiza no máximo a cada 1 s e só quando algo mudou, para não ser limitado pelo sistema.
@@ -339,6 +359,7 @@ final class SpeedTracker: NSObject, ObservableObject {
     }
 
     private func endActivity() {
+        activityError = nil
         guard let activity else { return }
         self.activity = nil
         lastPushed = nil
