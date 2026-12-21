@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- arco de 250°, raio 24, centro (54,58) -->
+    <path android:pathData="M34.34,71.77 A24,24 0 1,1 73.66,71.77"
+        android:strokeWidth="6" android:strokeLineCap="round" android:fillColor="#00000000">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="30" android:startY="58" android:endX="78" android:endY="58"
+                android:startColor="#FF1E5BFF" android:centerColor="#FF8B3CFF" android:endColor="#FFFF3B1F" />
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#FFFF7A1A" android:pathData="M68.5,41.5 L56.6,60.4 L51.6,55.4 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M54,58m-3.5,0a3.5,3.5 0 1,1 7,0a3.5,3.5 0 1,1 -7,0" />
+</vector>
