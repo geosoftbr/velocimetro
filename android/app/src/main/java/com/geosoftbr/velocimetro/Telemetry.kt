@@ -9,6 +9,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.BatteryManager
 import android.os.PowerManager
+import com.geosoftbr.velocimetro.data.Prefs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.max
@@ -66,8 +67,15 @@ object Telemetry : SensorEventListener {
         sm.unregisterListener(this)
     }
 
-    /** Desliga se o app não está na tela (chamado quando a viagem termina). */
-    fun stopUnlessVisible() { if (!visible) stop() }
+    /**
+     * Sensores ligados com a telemetria ativada e o app na frente, ou durante a viagem quando a
+     * telemetria está ativada ou uma das informações escolhidas nos Ajustes depende deles.
+     */
+    fun sync() {
+        val on = Prefs.telemetry.value
+        val trip = Tracker.state.value.running && (on || Prefs.widgetInfo.value.any { it.needsSensors })
+        if ((on && visible) || trip) start() else stop()
+    }
 
     fun resetPeak() { _state.value = _state.value.copy(gPeak = 0.0) }
 

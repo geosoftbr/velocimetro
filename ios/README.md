@@ -55,9 +55,11 @@ painel do **CarPlay**, sem precisar de app próprio de CarPlay.
 
 - A Live Activity é atualizada no máximo uma vez por segundo e só quando algum valor muda.
 - No CarPlay e no Apple Watch (mesmo formato `.small`; a Apple não diz ao widget qual dos dois está
-  mostrando) aparece um resumo: rua, limite, telemetria (força G, altitude, temperatura do aparelho,
-  com a Telemetria ligada), cronômetro e distância da viagem. A velocidade ao vivo fica na tela
-  bloqueada e na Dynamic Island.
+  mostrando) aparecem a velocidade, a placa do limite, a rua e duas informações escolhidas em
+  **Ajustes › CarPlay e Apple Watch**: tempo, distância, força G, altitude, temperatura do iPhone ou
+  nada. No relógio a velocidade pode atrasar.
+- **Iniciar** e **Parar viagem** têm uma contagem de 3 segundos; tocar de novo cancela. Sair do app
+  durante a contagem para iniciar começa a viagem na hora.
 - Os modos de segundo plano `fetch` e `processing` ficam ligados de propósito, junto com `location`.
 - No CarPlay ela não é interativa; para parar a viagem, use o app no iPhone.
 - Rua e limite: © colaboradores do OpenStreetMap. Quando a via não tem limite cadastrado, o app

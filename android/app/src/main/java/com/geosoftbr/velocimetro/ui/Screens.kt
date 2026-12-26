@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.geosoftbr.velocimetro.Telemetry
 import com.geosoftbr.velocimetro.Tracker
+import com.geosoftbr.velocimetro.WidgetInfo
 import com.geosoftbr.velocimetro.data.Place
 import com.geosoftbr.velocimetro.data.Prefs
 import com.geosoftbr.velocimetro.data.SpeedUnit
@@ -90,6 +91,7 @@ fun SettingsScreen(onBack: () -> Unit, onHistory: () -> Unit) {
     val unit by Prefs.unit.collectAsStateWithLifecycle()
     val mode by Prefs.limitMode.collectAsStateWithLifecycle()
     val telemetry by Prefs.telemetry.collectAsStateWithLifecycle()
+    val widgetInfo by Prefs.widgetInfo.collectAsStateWithLifecycle()
     var confirmReset by remember { mutableStateOf(false) }
     Page("Ajustes", onBack) {
         Column(Modifier.verticalScrollCompat()) {
@@ -117,17 +119,24 @@ fun SettingsScreen(onBack: () -> Unit, onHistory: () -> Unit) {
                 Text("Zerar máx, média e distância", color = Vel.bad,
                     modifier = Modifier.fillMaxWidth().clickable { confirmReset = true }.padding(vertical = 12.dp))
             }
+            SectionTitle("Android Auto e notificação")
+            Card {
+                InfoPicker("Primeira", widgetInfo[0]) { Prefs.setWidgetInfo(0, it); Telemetry.sync() }
+                HorizontalDivider(color = Vel.line)
+                InfoPicker("Segunda", widgetInfo[1]) { Prefs.setWidgetInfo(1, it); Telemetry.sync() }
+            }
+            Footer("As duas informações mostradas junto da velocidade. Força G, altitude e temperatura ligam os sensores do celular durante a viagem.")
             SectionTitle("Telemetria")
             Card {
                 Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Telemetria", Modifier.weight(1f))
                     Switch(telemetry, onCheckedChange = {
                         Prefs.setTelemetry(it)
-                        if (it) Telemetry.start() else if (!Tracker.state.value.running) Telemetry.stop()
+                        Telemetry.sync()
                     })
                 }
             }
-            Footer("Mostra a faixa de telemetria na tela principal e um botão para o painel para nerds: força G, altitude, barômetro, temperatura, GPS bruto e sensores disponíveis. Durante a viagem, também aparece no Android Auto.")
+            Footer("Mostra a faixa de telemetria na tela principal e um botão para o painel para nerds: força G, altitude, barômetro, temperatura, GPS bruto e sensores disponíveis.")
         }
     }
     if (confirmReset) AlertDialog(
@@ -137,6 +146,24 @@ fun SettingsScreen(onBack: () -> Unit, onHistory: () -> Unit) {
         confirmButton = { TextButton({ Tracker.resetTotals(); confirmReset = false }) { Text("Zerar", color = Vel.bad) } },
         dismissButton = { TextButton({ confirmReset = false }) { Text("Cancelar") } },
     )
+}
+
+@Composable
+private fun InfoPicker(label: String, value: WidgetInfo, onPick: (WidgetInfo) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().clickable { open = true }.padding(vertical = 12.dp)) {
+        Text(label, Modifier.weight(1f))
+        Box {
+            Text(value.label, color = Vel.acc)
+            DropdownMenu(open, onDismissRequest = { open = false }) {
+                WidgetInfo.entries.forEach {
+                    DropdownMenuItem(
+                        text = { Text(it.label, color = if (it == value) Vel.acc else Color.Unspecified) },
+                        onClick = { onPick(it); open = false })
+                }
+            }
+        }
+    }
 }
 
 // MARK: Telemetria

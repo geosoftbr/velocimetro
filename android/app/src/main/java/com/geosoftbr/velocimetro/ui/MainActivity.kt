@@ -6,7 +6,9 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
+import android.view.HapticFeedbackConstants
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -28,10 +30,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,7 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.geosoftbr.velocimetro.GpsQuality
 import com.geosoftbr.velocimetro.Telemetry
 import com.geosoftbr.velocimetro.Tracker
-import com.geosoftbr.velocimetro.TripService
+import com.geosoftbr.velocimetro.TripCountdown
 import com.geosoftbr.velocimetro.data.Prefs
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -59,14 +65,14 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         Telemetry.visible = true
-        if (Prefs.telemetry.value) Telemetry.start()
+        Telemetry.sync()
     }
 
     override fun onPause() {
         super.onPause()
+        if (!isChangingConfigurations) TripCountdown.onLeavingApp(this)
         Telemetry.visible = false
-        // sensores seguem ligados só durante a viagem (para a notificação e o Android Auto)
-        if (!Tracker.state.value.running) Telemetry.stop()
+        Telemetry.sync()   // sensores seguem ligados só durante a viagem
     }
 }
 
@@ -107,14 +113,14 @@ private fun MainScreen(activity: FragmentActivity, onSettings: () -> Unit, onNer
     LaunchedEffect(over) { while (over) { delay(500); blink = !blink }; blink = false }
 
     val perms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
-        if (res[Manifest.permission.ACCESS_FINE_LOCATION] == true) TripService.start(ctx) else denied = true
+        if (res[Manifest.permission.ACCESS_FINE_LOCATION] == true) TripCountdown.toggle(ctx) else denied = true
     }
     fun startTrip() {
         val need = buildList {
             add(Manifest.permission.ACCESS_FINE_LOCATION)
             if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
         }.filter { ContextCompat.checkSelfPermission(ctx, it) != PackageManager.PERMISSION_GRANTED }
-        if (need.isEmpty()) TripService.start(ctx) else perms.launch(need.toTypedArray())
+        if (need.isEmpty()) TripCountdown.toggle(ctx) else perms.launch(need.toTypedArray())
     }
 
     if (denied) AlertDialog(
@@ -194,14 +200,43 @@ private fun MainScreen(activity: FragmentActivity, onSettings: () -> Unit, onNer
             VerticalDivider(color = Vel.line)
             Stat("${m / 60}:${"%02d".format(m % 60)}", "tempo")
         }
-        Button(
-            onClick = { if (s.running) TripService.stop(ctx) else startTrip() },
-            modifier = Modifier.fillMaxWidth().padding(16.dp, 8.dp, 16.dp, 4.dp).height(52.dp),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (s.running) Color(0xFF1C2428) else Vel.acc,
-                contentColor = if (s.running) Color.White else Color(0xFF002200)),
-        ) { Text(if (s.running) "Parar viagem" else "Iniciar viagem", fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
+        TripButton(s.running) { if (s.running || TripCountdown.since.value != null) TripCountdown.toggle(ctx) else startTrip() }
+    }
+}
+
+/** Um toque começa a contagem regressiva; a ação só acontece ao fim dela. Tocar de novo cancela. */
+@Composable
+private fun TripButton(running: Boolean, onClick: () -> Unit) {
+    val since by TripCountdown.since.collectAsStateWithLifecycle()
+    var left by remember { mutableLongStateOf(TripCountdown.DELAY_MS) }
+    LaunchedEffect(since) {
+        val start = since ?: return@LaunchedEffect
+        while (true) withFrameMillis {
+            left = (TripCountdown.DELAY_MS - (SystemClock.elapsedRealtime() - start)).coerceIn(0, TripCountdown.DELAY_MS)
+        }
+    }
+    val view = LocalView.current
+    LaunchedEffect(Unit) {
+        TripCountdown.confirmed.collect {
+            view.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS)
+        }
+    }
+    val pending = since != null
+    val base = if (running) Color(0xFF1C2428) else Vel.acc
+    val text = if (!pending) (if (running) "Parar viagem" else "Iniciar viagem")
+        else "${if (running) "Parando" else "Iniciando"} em ${((left + 999) / 1000).coerceAtLeast(1)} · toque para cancelar"
+    Box(
+        Modifier.fillMaxWidth().padding(16.dp, 8.dp, 16.dp, 4.dp).height(52.dp).clip(RoundedCornerShape(14.dp))
+            .drawBehind {
+                // a barra diminui até a confirmação
+                drawRect(if (pending) if (running) base.copy(alpha = 0.45f) else Color(0xFF1F9A6C) else base)
+                if (pending) drawRect(base, size = Size(size.width * left / TripCountdown.DELAY_MS, size.height))
+            }
+            .clickable(role = Role.Button, onClickLabel = if (pending) "cancelar" else null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+            color = if (running) Color.White else Color(0xFF002200))
     }
 }
 

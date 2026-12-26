@@ -3,10 +3,12 @@
 App nativo (Kotlin + Jetpack Compose), equivalente ao app iOS da pasta `ios/`.
 
 - Velocímetro em arco, rua atual e placa de limite (OpenStreetMap; quando a via não tem limite cadastrado, estimativa pelo CTB com a placa tracejada).
+- **Iniciar** e **Parar viagem** têm uma contagem de 3 segundos; tocar de novo cancela. Sair do app ou bloquear a tela durante a contagem para iniciar começa a viagem na hora.
 - GPS em serviço de primeiro plano: continua com a tela desligada. A notificação fixa mostra velocidade, limite, rua e o botão **Parar viagem**; no Android 16.1+ ela vira *Live Update* (chip com a velocidade na barra de status).
 - Telemetria opcional (Ajustes → Telemetria): força G, altitude GPS/barômetro, pressão, temperatura da bateria/ambiente e painel para nerds.
 - Histórico de viagens (início, fim, endereços, tempo, distância e máxima), protegido por biometria ou PIN. Fica no armazenamento privado do app e só entra no backup da conta Google quando ele é criptografado de ponta a ponta.
-- Android Auto: tela com velocidade, limite, rua, telemetria e botão de iniciar/parar.
+- Android Auto: tela com velocidade, limite, rua, duas informações e botão de iniciar/parar (sem contagem).
+- As duas informações do Android Auto e da notificação são escolhidas em Ajustes → Android Auto e notificação: tempo, distância, força G, altitude, temperatura ou nada.
 
 ## Compilar
 
@@ -19,6 +21,8 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ./gradlew assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
+
+Testes (montam a tela do Android Auto com a validação da biblioteca, sem precisar de carro): `./gradlew testDebugUnitTest`.
 
 ## Testar no emulador
 

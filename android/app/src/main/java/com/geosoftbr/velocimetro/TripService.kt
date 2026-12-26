@@ -65,7 +65,7 @@ class TripService : LifecycleService(), LocationListener {
         runCatching {
             lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 500L, 0f, this, Looper.getMainLooper())
         }.onFailure { Tracker.onError("Sem acesso ao GPS") }
-        if (Prefs.telemetry.value) Telemetry.start()
+        Telemetry.sync()
 
         watchdog = lifecycleScope.launch {
             while (isActive) {
@@ -95,7 +95,7 @@ class TripService : LifecycleService(), LocationListener {
         lm.removeUpdates(this)
         watchdog?.cancel()
         if (Tracker.state.value.running) Tracker.onStopped()
-        Telemetry.stopUnlessVisible()
+        Telemetry.sync()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -110,7 +110,7 @@ class TripService : LifecycleService(), LocationListener {
         val s = Tracker.state.value
         if (!s.running) return
         val unit = Prefs.unit.value
-        val key = "${unit.speed(s.speed)}|${Tracker.limit(s)}|${s.road.name}|${s.status}"
+        val key = "${unit.speed(s.speed)}|${Tracker.limit(s)}|${s.road.name}|${s.status}|${infoSlots(s)}"
         val now = System.currentTimeMillis()
         if (key == lastNotified || now - lastNotifyTime < 1000) return
         lastNotified = key; lastNotifyTime = now
@@ -127,7 +127,8 @@ class TripService : LifecycleService(), LocationListener {
             append("$v ${unit.label}")
             if (lim != null) append(if (over) "  ·  ${v - lim} acima do limite $lim" else "  ·  limite $lim")
         }
-        val text = s.road.name.ifEmpty { s.status }
+        val text = listOf(s.road.name, s.road.area).filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { s.status }
+        val info = infoSlots(s).mapNotNull { it.text }.joinToString(" · ")
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val stop = PendingIntent.getService(this, 1, Intent(this, TripService::class.java).setAction(ACTION_STOP),
@@ -136,7 +137,7 @@ class TripService : LifecycleService(), LocationListener {
             .setSmallIcon(R.drawable.ic_stat_speed)
             .setContentTitle(title)
             .setContentText(text)
-            .setSubText(s.road.area.ifEmpty { null })
+            .setSubText(info.ifEmpty { null })
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)

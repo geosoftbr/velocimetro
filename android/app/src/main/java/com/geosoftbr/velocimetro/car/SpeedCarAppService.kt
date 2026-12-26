@@ -1,14 +1,16 @@
 package com.geosoftbr.velocimetro.car
 
+import android.Manifest
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import androidx.car.app.CarAppService
 import androidx.car.app.CarContext
+import androidx.car.app.CarToast
 import androidx.car.app.Screen
 import androidx.car.app.Session
 import androidx.car.app.model.Action
 import androidx.car.app.model.CarColor
-import androidx.car.app.model.CarText
 import androidx.car.app.model.ForegroundCarColorSpan
 import androidx.car.app.model.Pane
 import androidx.car.app.model.PaneTemplate
@@ -18,19 +20,19 @@ import androidx.car.app.validation.HostValidator
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
-import com.geosoftbr.velocimetro.Telemetry
 import com.geosoftbr.velocimetro.Tracker
 import com.geosoftbr.velocimetro.TripService
 import com.geosoftbr.velocimetro.data.Prefs
+import com.geosoftbr.velocimetro.infoSlots
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 import android.text.SpannableString
 import android.text.Spanned
 
 /**
- * Android Auto: velocidade, limite, rua e telemetria numa tela de painel.
+ * Android Auto: velocidade, limite, rua e as duas informações escolhidas nos Ajustes numa tela de painel.
  * Categoria IOT (lista de categorias aceitas pelo Google); para testar sem a Play Store, ative
  * "Fontes desconhecidas" nas opções de desenvolvedor do Android Auto.
  */
@@ -46,23 +48,19 @@ class SpeedCarAppService : CarAppService() {
 
 class SpeedScreen(ctx: CarContext) : Screen(ctx) {
     private var job: Job? = null
-    private var lastKey = ""
-    private var lastInvalidate = 0L
 
     init {
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 job = lifecycleScope.launch {
-                    combine(Tracker.state, Telemetry.state, Prefs.unit, Prefs.limitMode, Prefs.telemetry) { s, t, u, _, on ->
-                        val v = u.speed(s.speed)
-                        "$v|${Tracker.limit(s)}|${s.road.name}|${s.running}|" +
-                            if (on) "${(t.gHorizontal * 20).roundToInt()}|${t.baroAltitude?.roundToInt()}|${t.thermal}" else ""
-                    }.collect { key ->
-                        // no máximo 1 atualização por segundo, e só quando algo muda
-                        val now = System.currentTimeMillis()
-                        if (key != lastKey && now - lastInvalidate >= 1000) {
-                            lastKey = key; lastInvalidate = now; invalidate()
-                        }
+                    // no máximo 1 atualização por segundo, e só quando algo muda
+                    var shown: Any? = null
+                    while (isActive) {
+                        val s = Tracker.state.value
+                        val unit = Prefs.unit.value
+                        val key = listOf(unit.speed(s.speed), unit, Tracker.limit(s), s.road, s.running, s.roadSearched, infoSlots(s))
+                        if (key != shown) { shown = key; invalidate() }
+                        delay(1000)
                     }
                 }
             }
@@ -70,6 +68,10 @@ class SpeedScreen(ctx: CarContext) : Screen(ctx) {
         })
     }
 
+    /**
+     * Os títulos das linhas são fixos e o que muda vai no texto: se um título ou o número de linhas muda,
+     * o Android Auto conta uma tela nova, e só permite algumas por tarefa. E só o texto aceita cor.
+     */
     override fun onGetTemplate(): Template {
         val s = Tracker.state.value
         val unit = Prefs.unit.value
@@ -77,49 +79,49 @@ class SpeedScreen(ctx: CarContext) : Screen(ctx) {
         val lim = Tracker.limit(s)
         val over = lim != null && v > lim
 
-        val speedText = SpannableString("$v ${unit.label}").apply {
-            setSpan(ForegroundCarColorSpan.create(if (over) CarColor.RED else CarColor.GREEN), 0, "$v".length, Spanned.SPAN_INCLUSIVE_EXCLUSIVE)
-        }
         val pane = Pane.Builder()
-            .addRow(Row.Builder().setTitle(CarText.create(speedText))
+            .addRow(Row.Builder().setTitle("Velocidade")
+                .addText(colored("$v ${unit.label}", if (over) CarColor.RED else CarColor.GREEN))
                 .addText(when {
                     lim == null -> "sem limite definido"
                     over -> "${v - lim} acima do limite $lim"
                     else -> "limite $lim${if (Tracker.limitEstimated(s)) " (estimado)" else ""} · faltam ${lim - v}"
                 }).build())
-            .addRow(Row.Builder().setTitle(s.road.name.ifEmpty { if (s.running) "Procurando a rua…" else "Viagem parada" })
+            .addRow(Row.Builder().setTitle("Rua")
+                .addText(s.road.name.ifEmpty {
+                    if (!s.running) "Viagem parada" else if (s.roadSearched) "Rua não identificada" else "Procurando a rua…"
+                })
                 .apply { if (s.road.area.isNotEmpty()) addText(s.road.area) }.build())
-
-        if (Prefs.telemetry.value) {
-            val t = Telemetry.state.value
-            val alt = t.baroAltitude?.roundToInt() ?: s.fix?.takeIf { it.hasAltitude() }?.altitude?.roundToInt()
-            val temp = t.ambientTemp ?: t.batteryTemp
-            pane.addRow(Row.Builder().setTitle("Telemetria")
-                .addText(buildString {
-                    if (Telemetry.accel != null) append("G ${"%.2f".format(t.gHorizontal).replace('.', ',')}   ")
-                    if (alt != null) append("ALT $alt m   ")
-                    append("TEMP ${temp?.let { "${it.roundToInt()}°" } ?: Telemetry.thermalText(t.thermal)}")
-                }).build())
-        }
-        val r = s.record
-        if (r != null) {
-            val min = (r.durationMs / 60000).toInt()
-            pane.addRow(Row.Builder().setTitle("Viagem")
-                .addText("${min / 60}:${"%02d".format(min % 60)} · ${unit.distance(r.distance)}").build())
+        for (slot in infoSlots(s)) {
+            val text = slot.text ?: "—"
+            pane.addRow(Row.Builder().setTitle(slot.kind.label).addText(when (slot.level) {
+                0 -> text
+                1 -> colored(text, CarColor.YELLOW)
+                else -> colored(text, CarColor.RED)
+            }).build())
         }
 
         pane.addAction(
             Action.Builder()
                 .setTitle(if (s.running) "Parar viagem" else "Iniciar viagem")
                 .setBackgroundColor(if (s.running) CarColor.RED else CarColor.GREEN)
-                .setOnClickListener {
-                    if (s.running) TripService.stop(carContext) else TripService.start(carContext)
-                    invalidate()
-                }.build()
+                .setOnClickListener { toggleTrip() }.build()
         )
         return PaneTemplate.Builder(pane.build())
             .setTitle("Velocímetro")
             .setHeaderAction(Action.APP_ICON)
             .build()
+    }
+
+    /** No carro a ação é imediata, sem a contagem regressiva do celular. */
+    private fun toggleTrip() {
+        if (Tracker.state.value.running) TripService.stop(carContext)
+        else if (carContext.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)
+            TripService.start(carContext)
+        else CarToast.makeText(carContext, "Abra o app no celular e permita a localização", CarToast.LENGTH_LONG).show()
+    }
+
+    private fun colored(text: String, color: CarColor): CharSequence = SpannableString(text).apply {
+        setSpan(ForegroundCarColorSpan.create(color), 0, text.length, Spanned.SPAN_INCLUSIVE_EXCLUSIVE)
     }
 }
