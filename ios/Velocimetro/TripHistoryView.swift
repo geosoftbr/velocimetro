@@ -103,9 +103,11 @@ private struct TripRow: View {
                     .font(.headline)
                 if trip.inProgress {
                     Text("em andamento").font(.caption.weight(.semibold)).foregroundStyle(Color.velAcc)
+                } else if trip.interrupted {
+                    Text("interrompida").font(.caption.weight(.semibold)).foregroundStyle(Color.velWarn)
                 }
                 Spacer()
-                Text(TripFormat.duration(trip.duration)).font(.headline).monospacedDigit()
+                Text(trip.duration.map(TripFormat.duration) ?? "—").font(.headline).monospacedDigit()
             }
             Text(TripFormat.route(trip)).font(.subheadline).foregroundStyle(Color.velDim).lineLimit(2)
             Text(TripFormat.distance(trip.distance, unit)).font(.caption).foregroundStyle(Color.velDim)
@@ -132,16 +134,16 @@ struct TripDetailView: View {
             }
             Section("Tempo") {
                 LabeledContent("Início", value: trip.startedAt.formatted(date: .abbreviated, time: .shortened))
-                LabeledContent("Fim", value: trip.endedAt?.formatted(date: .abbreviated, time: .shortened) ?? "em andamento")
-                LabeledContent("Tempo decorrido", value: TripFormat.duration(trip.duration))
+                LabeledContent("Fim", value: TripFormat.end(trip))
+                LabeledContent("Tempo decorrido", value: trip.duration.map(TripFormat.duration) ?? "—")
             }
             Section("Trajeto") {
                 place("Saída", trip.start)
                 place("Chegada", trip.end)
                 LabeledContent("Distância", value: TripFormat.distance(trip.distance, unit))
                 LabeledContent("Velocidade máxima", value: "\(Int((trip.maxSpeed * unit.factor).rounded())) \(unit.label)")
-                if trip.duration > 0, trip.distance > 0 {
-                    LabeledContent("Média", value: "\(Int((trip.distance / trip.duration * unit.factor).rounded())) \(unit.label)")
+                if let duration = trip.duration, duration > 0, trip.distance > 0 {
+                    LabeledContent("Média", value: "\(Int((trip.distance / duration * unit.factor).rounded())) \(unit.label)")
                 }
             }
         }
@@ -165,6 +167,13 @@ struct TripDetailView: View {
 }
 
 enum TripFormat {
+    static func end(_ t: TripRecord) -> String {
+        if let e = t.endedAt { return e.formatted(date: .abbreviated, time: .shortened) }
+        if t.inProgress { return "em andamento" }
+        guard let u = t.updatedAt else { return "interrompida" }
+        return "interrompida, \(u.formatted(date: .abbreviated, time: .shortened))"
+    }
+
     static func duration(_ s: TimeInterval) -> String {
         let t = max(0, Int(s))
         let h = t / 3600, m = (t % 3600) / 60, sec = t % 60
@@ -177,7 +186,7 @@ enum TripFormat {
 
     static func route(_ t: TripRecord) -> String {
         let a = t.start.map { $0.address.isEmpty ? "local sem endereço" : $0.address } ?? "sem GPS"
-        let b = t.inProgress ? "…" : (t.end.map { $0.address.isEmpty ? "local sem endereço" : $0.address } ?? "sem GPS")
+        let b = t.endedAt == nil ? "…" : (t.end.map { $0.address.isEmpty ? "local sem endereço" : $0.address } ?? "sem GPS")
         return "\(a) → \(b)"
     }
 }

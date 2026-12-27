@@ -93,7 +93,8 @@ object Tracker {
 
     fun resetTotals() {
         _state.update { it.copy(totals = TripTotals()) }
-        recordDistBase = 0.0
+        // os totais zeram, mas a viagem em andamento mantém a distância que já tinha
+        recordDistBase = -(state.value.record?.distance ?: 0.0)
         saveTotals(TripTotals())
     }
 
@@ -161,8 +162,15 @@ object Tracker {
         persist(nr)
     }
 
-    private fun persist(r: TripRecord) {
+    /** Marca a viagem como viva mesmo sem GPS (túnel, garagem), para não parecer interrompida. */
+    fun heartbeat() {
+        val r = state.value.record ?: return
+        if (System.currentTimeMillis() - lastRecordSave >= 30_000) persist(r)
+    }
+
+    private fun persist(rec: TripRecord) {
         lastRecordSave = System.currentTimeMillis()
+        val r = if (rec.endedAt == null) rec.copy(updatedAt = lastRecordSave) else rec
         val err = runCatching { TripStore.save(r) }.exceptionOrNull()
         _state.update { it.copy(record = if (it.record?.id == r.id) r else it.record, recordError = err?.message) }
     }

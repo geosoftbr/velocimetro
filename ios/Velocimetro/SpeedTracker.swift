@@ -144,10 +144,14 @@ final class SpeedTracker: NSObject, ObservableObject {
 
     func resetTrip() {
         trip = Trip()
+        // os totais zeram, mas a viagem em andamento mantém a distância que já tinha
+        recordDistBase = -(record?.distance ?? 0)
         saveTrip()
     }
 
     private func checkSignal() {
+        // marca a viagem como viva mesmo sem GPS (túnel, garagem), para não parecer interrompida
+        if running, Date().timeIntervalSince(lastRecordSave) >= 30 { persistRecord() }
         if running, lastFix != .distantPast, Date().timeIntervalSince(lastFix) > 6 {
             quality = .none
             status = "Sinal perdido"
@@ -264,7 +268,8 @@ final class SpeedTracker: NSObject, ObservableObject {
     weak var telemetry: Telemetry?
 
     private func persistRecord() {
-        guard let r = record else { return }
+        guard var r = record else { return }
+        if r.endedAt == nil { r.updatedAt = Date(); record = r }
         save(r)
     }
 

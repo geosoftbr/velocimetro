@@ -28,8 +28,21 @@ struct TripRecord: Codable, Identifiable, Hashable {
     var distance: Double = 0   // m
     var maxSpeed: Double = 0   // m/s
 
-    var duration: TimeInterval { (endedAt ?? Date()).timeIntervalSince(startedAt) }
-    var inProgress: Bool { endedAt == nil }
+    /// Última vez em que a viagem foi gravada. Nil só em registros de versões antigas.
+    var updatedAt: Date?
+
+    /// A viagem é gravada a cada 30 s; depois disto sem gravar, conta como interrompida.
+    static let staleAfter: TimeInterval = 5 * 60
+
+    /// Sem fim e sem atividade recente: o app foi encerrado no meio da viagem.
+    var interrupted: Bool {
+        endedAt == nil && Date().timeIntervalSince(updatedAt ?? .distantPast) > Self.staleAfter
+    }
+    var inProgress: Bool { endedAt == nil && !interrupted }
+    /// Até o fim, até agora (em andamento) ou até a última gravação (interrompida; nil se não se sabe).
+    var duration: TimeInterval? {
+        (endedAt ?? (interrupted ? updatedAt : Date()))?.timeIntervalSince(startedAt)
+    }
 }
 
 /// Guarda as viagens no Keychain com sincronização pelo iCloud (Keychain do iCloud).

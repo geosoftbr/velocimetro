@@ -29,20 +29,30 @@ data class TripRecord(
     val end: Place? = null,
     val distance: Double = 0.0,   // m
     val maxSpeed: Double = 0.0,   // m/s
+    /** Última vez em que a viagem foi gravada. Nulo só em registros de versões antigas. */
+    val updatedAt: Long? = startedAt,
 ) {
-    val inProgress get() = endedAt == null
-    val durationMs get() = (endedAt ?: System.currentTimeMillis()) - startedAt
+    /** Sem fim e sem atividade recente: o app foi encerrado no meio da viagem. */
+    val interrupted get() = endedAt == null && System.currentTimeMillis() - (updatedAt ?: 0) > STALE_MS
+    val inProgress get() = endedAt == null && !interrupted
+    /** Até o fim, até agora (em andamento) ou até a última gravação (interrompida; nulo se não se sabe). */
+    val durationMs: Long? get() = (endedAt ?: if (interrupted) updatedAt else System.currentTimeMillis())?.minus(startedAt)
 
     fun toJson(): JSONObject = JSONObject().put("id", id).put("startedAt", startedAt)
         .put("endedAt", endedAt ?: JSONObject.NULL).put("start", start?.toJson() ?: JSONObject.NULL)
         .put("end", end?.toJson() ?: JSONObject.NULL).put("distance", distance).put("maxSpeed", maxSpeed)
+        .put("updatedAt", updatedAt ?: JSONObject.NULL)
 
     companion object {
+        /** A viagem é gravada a cada 30 s; depois disto sem gravar, conta como interrompida. */
+        const val STALE_MS = 5 * 60_000L
+
         fun from(o: JSONObject) = TripRecord(
             o.getString("id"), o.getLong("startedAt"),
             if (o.isNull("endedAt")) null else o.getLong("endedAt"),
             Place.from(o.optJSONObject("start")), Place.from(o.optJSONObject("end")),
             o.optDouble("distance", 0.0), o.optDouble("maxSpeed", 0.0),
+            if (o.isNull("updatedAt")) null else o.getLong("updatedAt"),
         )
     }
 }

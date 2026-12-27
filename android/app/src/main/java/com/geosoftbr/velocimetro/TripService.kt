@@ -70,6 +70,7 @@ class TripService : LifecycleService(), LocationListener {
         watchdog = lifecycleScope.launch {
             while (isActive) {
                 delay(2000)
+                Tracker.heartbeat()
                 if (lastFix != 0L && System.currentTimeMillis() - lastFix > 6000) Tracker.onSignalLost()
             }
         }

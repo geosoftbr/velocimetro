@@ -351,10 +351,10 @@ fun HistoryScreen(activity: FragmentActivity, onBack: () -> Unit) {
                     Column(Modifier.weight(1f)) {
                         Row {
                             Text(fmtDate(trip.startedAt), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                            Text(fmtDuration(trip.durationMs), fontWeight = FontWeight.SemiBold)
+                            Text(trip.durationMs?.let { fmtDuration(it) } ?: "—", fontWeight = FontWeight.SemiBold)
                         }
                         Text(route(trip), color = Vel.dim, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(unit.distance(trip.distance) + if (trip.inProgress) " · em andamento" else "", color = Vel.dim, fontSize = 12.sp)
+                        Text(unit.distance(trip.distance) + when { trip.inProgress -> " · em andamento"; trip.interrupted -> " · interrompida"; else -> "" }, color = Vel.dim, fontSize = 12.sp)
                     }
                     IconButton({ TripStore.delete(trip.id); trips = TripStore.all() }) { Icon(Icons.Filled.Delete, "Apagar", tint = Vel.dim) }
                 }
@@ -375,8 +375,8 @@ private fun TripDetail(t: TripRecord, unit: SpeedUnit, onBack: () -> Unit) {
             SectionTitle("Tempo")
             Card {
                 KV("Início", fmtDate(t.startedAt))
-                KV("Fim", t.endedAt?.let { fmtDate(it) } ?: "em andamento")
-                KV("Tempo decorrido", fmtDuration(t.durationMs))
+                KV("Fim", t.endedAt?.let { fmtDate(it) } ?: if (t.inProgress) "em andamento" else t.updatedAt?.let { "interrompida, ${fmtDate(it)}" } ?: "interrompida")
+                KV("Tempo decorrido", t.durationMs?.let { fmtDuration(it) } ?: "—")
             }
             SectionTitle("Trajeto")
             Card {
@@ -384,7 +384,8 @@ private fun TripDetail(t: TripRecord, unit: SpeedUnit, onBack: () -> Unit) {
                 PlaceRow("Chegada", t.end)
                 KV("Distância", unit.distance(t.distance))
                 KV("Velocidade máxima", "${unit.speed(t.maxSpeed)} ${unit.label}")
-                if (t.durationMs > 0 && t.distance > 0) KV("Média", "${unit.speed(t.distance / (t.durationMs / 1000.0))} ${unit.label}")
+                val ms = t.durationMs ?: 0
+                if (ms > 0 && t.distance > 0) KV("Média", "${unit.speed(t.distance / (ms / 1000.0))} ${unit.label}")
             }
         }
     }
@@ -405,7 +406,7 @@ private fun fmtDuration(ms: Long): String {
 }
 private fun route(t: TripRecord): String {
     fun p(x: Place?) = x?.address?.ifEmpty { "local sem endereço" } ?: "sem GPS"
-    return "${p(t.start)} → ${if (t.inProgress) "…" else p(t.end)}"
+    return "${p(t.start)} → ${if (t.endedAt == null) "…" else p(t.end)}"
 }
 
 // auxiliares

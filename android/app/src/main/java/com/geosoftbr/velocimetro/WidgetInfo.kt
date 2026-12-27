@@ -26,7 +26,7 @@ fun infoSlots(s: TrackState = Tracker.state.value, t: TelemetryState = Telemetry
         when (kind) {
             WidgetInfo.NONE -> InfoSlot(kind, null)
             WidgetInfo.TIME -> InfoSlot(kind, s.record?.let {
-                val min = (it.durationMs / 60000).toInt()
+                val min = ((System.currentTimeMillis() - it.startedAt) / 60000).toInt()
                 if (min < 60) "$min min" else "${min / 60} h ${"%02d".format(min % 60)}"
             })
             WidgetInfo.DISTANCE -> InfoSlot(kind, s.record?.let { Prefs.unit.value.distance(it.distance) })
